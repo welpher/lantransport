@@ -4,6 +4,8 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_notification::NotificationExt;
 
+use tauri_plugin_clipboard_manager::ClipboardExt;
+
 use crate::server::i18n;
 use crate::server::upload::UploadConfig;
 use crate::server::{ServerHandle, StartError};
@@ -80,6 +82,15 @@ pub fn error_code(error: &StartError) -> String {
         StartError::Io(_) => "io",
     }
     .to_string()
+}
+
+/// The clipboard shares the upload key, so the page does not have to ask for a
+/// second one; the toggle only decides whether the slot is served at all.
+pub fn clipboard_config(settings: &crate::settings::Settings) -> crate::server::ClipboardConfig {
+    crate::server::ClipboardConfig {
+        enabled: settings.allow_clipboard && !settings.upload_key.is_empty(),
+        key: settings.upload_key.clone(),
+    }
 }
 
 pub fn upload_config(settings: &crate::settings::Settings) -> UploadConfig {
@@ -495,6 +506,15 @@ fn start_server(
         }
     });
 
+    let clipboard_app = app.clone();
+    let on_clipboard: crate::server::ClipboardHook = Arc::new(move |notice| {
+        append_log(
+            &clipboard_app,
+            &format!("clipboard changed by {}", notice.peer),
+        );
+        notify_uploads(&clipboard_app);
+    });
+
     let batch_app = app.clone();
     let on_batch_end: crate::server::BatchHook = Arc::new(move |event| {
         let state = batch_app.state::<AppState>();
@@ -561,6 +581,13 @@ fn start_server(
         );
     });
 
+    let clipboard = clipboard_config(
+        &state
+            .settings
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone(),
+    );
     let handle = ServerHandle::start(
         &paths,
         port,
@@ -572,9 +599,11 @@ fn start_server(
             on_urls_changed: Some(on_urls_changed),
             on_upload: Some(on_upload),
             on_batch_end: Some(on_batch_end),
+            on_clipboard: Some(on_clipboard),
         }),
     )
     .map_err(|error| error_code(&error))?;
+    handle.set_clipboard(clipboard);
 
     append_log(
         app,
@@ -754,7 +783,7 @@ pub fn update_upload(
         settings.allow_uploads = allow_uploads;
         settings.max_upload_mb = max_upload_mb.clamp(1, 1024 * 1024);
         if allow_uploads && (settings.upload_key.is_empty() || regenerate == Some(true)) {
-            settings.upload_key = generate_upload_key();
+            settings.upload_key = crate::settings::generate_key();
         }
         settings.clone()
     };
@@ -771,22 +800,103 @@ pub fn update_upload(
     state::snapshot(&app)
 }
 
-fn generate_upload_key() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    use std::time::{SystemTime, UNIX_EPOCH};
-    const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
-    let mut key = String::with_capacity(10);
-    for index in 0..10usize {
-        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
-        hasher.write_usize(index);
-        hasher.write_u128(
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |duration| duration.as_nanos()),
-        );
-        key.push(ALPHABET[(hasher.finish() % ALPHABET.len() as u64) as usize] as char);
+#[tauri::command(async)]
+pub fn update_clipboard(app: AppHandle, state: State<'_, AppState>, allow: bool) -> Snapshot {
+    let settings = {
+        let mut settings = state
+            .settings
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        settings.allow_clipboard = allow;
+        // The page needs a key to reach the slot; the upload key doubles as it.
+        if allow && settings.upload_key.is_empty() {
+            settings.upload_key = crate::settings::generate_key();
+        }
+        settings.clone()
+    };
+    if let Some(server) = state
+        .server
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .as_ref()
+    {
+        server.set_clipboard(clipboard_config(&settings));
     }
-    key
+    let _ = settings.save(&app);
+    notify(&app);
+    state::snapshot(&app)
+}
+
+/// Paste: put what is on the Mac clipboard into the shared slot.
+#[tauri::command]
+pub fn clipboard_paste(app: AppHandle) -> Result<Snapshot, String> {
+    let state = app.state::<AppState>();
+    let Some(text) = app
+        .clipboard()
+        .read_text()
+        .ok()
+        .filter(|text| !text.trim().is_empty())
+    else {
+        return Err("empty_clipboard".into());
+    };
+    if text.len() > crate::server::clipboard::MAX_TEXT {
+        return Err("too_long".into());
+    }
+    {
+        let server = state
+            .server
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let Some(server) = server.as_ref() else {
+            return Err("not_running".into());
+        };
+        server.clipboard_paste(&text);
+    }
+    notify(&app);
+    Ok(state::snapshot(&app))
+}
+
+/// Copy: take the slot into the Mac clipboard and leave the slot empty.
+#[tauri::command]
+pub fn clipboard_copy(app: AppHandle) -> Result<Snapshot, String> {
+    let state = app.state::<AppState>();
+    let taken = {
+        let server = state
+            .server
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let Some(server) = server.as_ref() else {
+            return Err("not_running".into());
+        };
+        server.clipboard_take()
+    };
+    let Some(slot) = taken else {
+        return Err("empty_slot".into());
+    };
+    app.clipboard()
+        .write_text(slot.text.clone())
+        .map_err(|error| format!("clipboard write failed: {error}"))?;
+    append_log(
+        &app,
+        &format!("clipboard copied chars={}", slot.text.chars().count()),
+    );
+    notify(&app);
+    Ok(state::snapshot(&app))
+}
+
+#[tauri::command]
+pub fn clipboard_clear(app: AppHandle) -> Snapshot {
+    let state = app.state::<AppState>();
+    if let Some(server) = state
+        .server
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .as_ref()
+    {
+        server.clipboard_clear();
+    }
+    notify(&app);
+    state::snapshot(&app)
 }
 
 #[tauri::command]

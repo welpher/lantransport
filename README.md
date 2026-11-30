@@ -44,6 +44,8 @@ No account, no cloud, no relay: the files never leave your network.
   is browsing (the first folder's `uploads/` is used by older links)
 - **Folder upload**: drop a folder on the share page and its folders are
   recreated; empty folders included, 2000 files max per drop
+- **Shared clipboard**: one text slot between the window and the page — paste on
+  one side, copy on the other, and copying empties it again
 - **QR code** for the LAN link, one click to copy
 - **Tray app**: keeps sharing while the window is closed; start/stop from the tray
 - **Always LAN-bound**: the server listens on your local network; there is no local-only mode to misconfigure

@@ -15,6 +15,9 @@ pub struct Settings {
     pub auto_start: bool,
     pub minimize_to_tray: bool,
     pub allow_uploads: bool,
+    /// The share page may read and write the one clipboard slot. On by default:
+    /// it is empty until someone pastes, and copying empties it again.
+    pub allow_clipboard: bool,
     pub upload_key: String,
     pub max_upload_mb: u32,
     pub locale: String,
@@ -32,6 +35,7 @@ impl Default for Settings {
             auto_start: false,
             minimize_to_tray: true,
             allow_uploads: false,
+            allow_clipboard: true,
             upload_key: String::new(),
             max_upload_mb: 4096,
             locale: "auto".into(),
@@ -48,9 +52,19 @@ impl Settings {
             .map(|dir| dir.join("settings.json"))
     }
 
+    /// A key is needed by uploads and by the clipboard; the clipboard is on by
+    /// default, so a fresh install gets one without touching the settings.
+    fn ensure_key(&mut self) {
+        if self.allow_clipboard && self.upload_key.is_empty() {
+            self.upload_key = generate_key();
+        }
+    }
+
     pub fn load(app: &AppHandle) -> Self {
         let Some(path) = Self::file(app) else {
-            return Self::default();
+            let mut settings = Self::default();
+            settings.ensure_key();
+            return settings;
         };
         let mut settings: Self = fs::read_to_string(path)
             .ok()
@@ -62,6 +76,7 @@ impl Settings {
             settings.shares.push(root);
         }
         settings.root = None;
+        settings.ensure_key();
         settings.theme = normalize_theme(&settings.theme);
         if settings.locale != "auto" {
             settings.locale = crate::server::i18n::normalize(&settings.locale)
@@ -94,6 +109,25 @@ pub fn normalize_theme(value: &str) -> String {
         "light" | "dark" => value.to_string(),
         _ => "auto".into(),
     }
+}
+
+/// A short, easy-to-type key: no 0/o/1/l/i, ten characters.
+pub fn generate_key() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    use std::time::{SystemTime, UNIX_EPOCH};
+    const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+    let mut key = String::with_capacity(10);
+    for index in 0..10usize {
+        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+        hasher.write_usize(index);
+        hasher.write_u128(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |duration| duration.as_nanos()),
+        );
+        key.push(ALPHABET[(hasher.finish() % ALPHABET.len() as u64) as usize] as char);
+    }
+    key
 }
 
 #[cfg(test)]

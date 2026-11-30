@@ -470,6 +470,96 @@ fn the_port_can_be_used_again_right_after_a_stop() {
     );
 }
 
+fn clipboard_server(name: &str) -> (std::path::PathBuf, ServerHandle) {
+    let root = temp_root(name);
+    let server = ServerHandle::start(
+        std::slice::from_ref(&root),
+        0,
+        false,
+        None,
+        UploadConfig::default(),
+        None,
+        None,
+    )
+    .expect("server starts");
+    server.set_clipboard(lantransport_lib::server::ClipboardConfig {
+        enabled: true,
+        key: "k3y".into(),
+    });
+    (root, server)
+}
+
+fn post(port: u16, path: &str, key: Option<&str>, body: &str) -> Reply {
+    let auth = key.map_or(String::new(), |key| format!("X-Clipboard-Key: {key}\r\n"));
+    send(
+        port,
+        &format!(
+            "POST {path} HTTP/1.1\r\nHost: test\r\n{auth}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ),
+    )
+}
+
+#[test]
+fn the_clipboard_slot_is_one_value_that_empties_on_request() {
+    let (_, server) = clipboard_server("clipboard");
+    let port = server.port;
+
+    let empty = get(port, "/clipboard/items");
+    // The page proves its key with a header, not a cookie.
+    assert_eq!(empty.status, 403, "no key means no clipboard");
+    let empty = send(
+        port,
+        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nX-Clipboard-Key: k3y\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(empty.status, 200);
+    assert_eq!(empty.text(), "{}");
+
+    assert_eq!(
+        post(port, "/clipboard", Some("nope"), "x").status,
+        403,
+        "a wrong key is refused"
+    );
+    assert_eq!(post(port, "/clipboard", Some("k3y"), "  \r\n").status, 400);
+    let too_long = "a".repeat(9 * 1024);
+    assert_eq!(post(port, "/clipboard", Some("k3y"), &too_long).status, 413);
+
+    assert_eq!(
+        post(port, "/clipboard", Some("k3y"), "https://example.com/x").status,
+        201
+    );
+    let filled = send(
+        port,
+        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nX-Clipboard-Key: k3y\r\nConnection: close\r\n\r\n",
+    );
+    let filled = filled.text();
+    assert!(filled.contains("https://example.com/x"), "got {filled}");
+    assert!(
+        filled.contains("127.0.0.1"),
+        "the sender is recorded: {filled}"
+    );
+
+    // Copying on the other side clears it for both.
+    assert_eq!(post(port, "/clipboard/clear", Some("k3y"), "").status, 204);
+    let cleared = send(
+        port,
+        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nX-Clipboard-Key: k3y\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(cleared.text(), "{}");
+}
+
+#[test]
+fn the_clipboard_is_off_until_it_is_enabled() {
+    let root = temp_root("clipboard-off");
+    let server = start(&root, None);
+    let reply = send(
+        server.port,
+        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nX-Clipboard-Key: k3y\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(reply.status, 403);
+    assert!(reply.text().contains("clipboard.err.disabled"));
+}
+
 #[test]
 fn stopping_during_an_upload_does_not_wait_for_it() {
     let (_, mut server) = upload_server("stop-during-upload");
@@ -522,6 +612,7 @@ fn a_batch_is_one_notice_per_file_and_one_end() {
                 on_upload: Some(Arc::new(move |notice| {
                     seen_hook.lock().unwrap().push((notice.name, notice.batch));
                 })),
+                on_clipboard: None,
                 on_batch_end: Some(Arc::new(move |event| {
                     if event.done {
                         ended_hook.lock().unwrap().push((event.id, event.label));
@@ -1169,6 +1260,7 @@ fn reports_finished_uploads_to_the_desktop() {
             on_urls_changed: None,
             on_upload: Some(hook),
             on_batch_end: None,
+            on_clipboard: None,
         }),
     )
     .expect("server starts");

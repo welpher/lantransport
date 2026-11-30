@@ -28,6 +28,7 @@
         <div class="tabbar">
           <nav class="tabs" role="tablist">
             <button id="tab-share" class="tab" role="tab"></button>
+            <button id="tab-clipboard" class="tab" role="tab"></button>
             <button id="tab-activity" class="tab" role="tab"></button>
             <button id="tab-settings" class="tab" role="tab"></button>
           </nav>
@@ -75,6 +76,24 @@
           </section>
         </div>
 
+        <div id="clipboard-panel" class="stack panel" hidden>
+          <section class="card">
+            <div class="section-head">
+              <h2 class="group-title" id="clipboard-label"></h2>
+              <span class="hint" id="clipboard-hint"></span>
+            </div>
+            <textarea id="clipboard-text" class="clipboard-text" rows="4" readonly spellcheck="false"></textarea>
+            <div class="clipboard-row">
+              <span class="hint" id="clipboard-meta"></span>
+              <span class="clipboard-actions">
+                <button id="clipboard-paste" class="btn" type="button"></button>
+                <button id="clipboard-copy" class="btn primary" type="button"></button>
+              </span>
+            </div>
+            <p class="hint" id="clipboard-help"></p>
+          </section>
+        </div>
+
         <div id="settings-panel" class="stack panel" hidden>
           <section class="card">
             <h2 class="group-title" id="connection-label"></h2>
@@ -113,6 +132,12 @@
               </div>
               <p class="hint" id="upload-hint"></p>
             </div>
+          </section>
+
+          <section class="card">
+            <h2 class="group-title" id="clipboard-settings-label"></h2>
+            <label class="check"><input id="allow-clipboard" type="checkbox" /><span id="allow-clipboard-label"></span></label>
+            <p class="hint" id="clipboard-settings-hint"></p>
           </section>
 
           <section class="card">

@@ -152,6 +152,8 @@ pub struct Snapshot {
     pub started_at_ms: Option<u64>,
     pub last_error: Option<String>,
     pub recent: Vec<RecentUpload>,
+    /// The shared clipboard slot, empty when nothing was pasted.
+    pub clipboard: crate::server::clipboard::SlotView,
 }
 
 pub fn snapshot(app: &AppHandle) -> Snapshot {
@@ -202,6 +204,10 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
             .iter()
             .cloned()
             .collect(),
+        clipboard: server
+            .as_ref()
+            .map(|server| server.clipboard_view())
+            .unwrap_or_default(),
     }
 }
 
