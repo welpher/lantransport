@@ -82,6 +82,14 @@ pub fn ext_label(name: &str, is_dir: bool) -> String {
     }
 }
 
+/// Which optional panels the page gets; a struct so the argument list stays
+/// readable (and clippy-quiet) as more arrive.
+#[derive(Clone, Copy, Default)]
+pub struct Features {
+    pub uploads: bool,
+    pub clipboard: bool,
+}
+
 pub fn render(
     dir_name: &str,
     url_path: &str,
@@ -89,8 +97,10 @@ pub fn render(
     total_size: u64,
     locale: &str,
     nonce: &str,
-    uploads: bool,
+    features: Features,
 ) -> String {
+    let uploads = features.uploads;
+    let clipboard = features.clipboard;
     let t = |key: &str| i18n::t(locale, key);
     let t1 = |key: &str, value: String| {
         i18n::t_args(locale, key, &[("n", value.clone()), ("size", value)])
@@ -199,6 +209,55 @@ pub fn render(
         ));
     }
 
+    let clipboard_button = if clipboard {
+        format!(
+            r#"<button class="btn" id="clip-open" type="button">{}</button>"#,
+            escape_html(&t("clip.open")),
+        )
+    } else {
+        String::new()
+    };
+
+    let clipboard_modal = if clipboard {
+        format!(
+            r#"<div class="modal" id="clip-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="{title}">
+    <div class="modal-head">
+      <strong>{title}</strong>
+      <button class="icon-x" id="clip-close" type="button" aria-label="{close}">×</button>
+    </div>
+    <p class="hint key-hint">{hint}</p>
+    <div class="keyrow" id="clip-keyrow" hidden>
+      <div class="keyfield">
+        <input id="clip-key" type="password" placeholder="{key}" autocomplete="off" spellcheck="false">
+        <button class="clear-btn" id="clip-key-clear" type="button" aria-label="{clear}" title="{clear}" hidden>×</button>
+      </div>
+    </div>
+    <p class="hint" id="clip-key-hint" hidden>{key_hint}</p>
+    <textarea class="clip-text" id="clip-text" rows="4" readonly spellcheck="false"></textarea>
+    <div class="clip-row">
+      <span class="hint" id="clip-meta"></span>
+      <span class="clip-actions">
+        <button class="btn" id="clip-paste" type="button">{paste}</button>
+        <button class="btn primary" id="clip-copy" type="button">{copy}</button>
+      </span>
+    </div>
+    <p class="hint" id="clip-status"></p>
+  </div>
+</div>"#,
+            title = escape_html(&t("clip.title")),
+            close = escape_html(&t("upload.close")),
+            hint = escape_html(&t("clip.hint")),
+            key = escape_html(&t("upload.key")),
+            key_hint = escape_html(&t("clip.key_hint")),
+            clear = escape_html(&t("upload.clear")),
+            paste = escape_html(&t("clip.paste")),
+            copy = escape_html(&t("clip.copy")),
+        )
+    } else {
+        String::new()
+    };
+
     let upload_button = if uploads {
         format!(
             r#"<button class="btn up-btn" id="key-open" type="button" hidden>{}</button><button class="btn up-btn" id="up-open" type="button" hidden>{}</button>"#,
@@ -279,6 +338,18 @@ pub fn render(
         js_string(&t("page.select_all")),
     );
 
+    let clip_strings = format!(
+        "const CLIP_MSG = {{ needKey: {}, empty: {}, pasted: {}, copied: {}, failed: {}, pasteHint: {}, me: {}, from: {} }};",
+        js_string(&t("clip.need_key")),
+        js_string(&t("clip.empty")),
+        js_string(&t("clip.pasted")),
+        js_string(&t("clip.copied")),
+        js_string(&t("clip.failed")),
+        js_string(&t("clip.paste_hint")),
+        js_string(&t("clip.me")),
+        js_string(&t("clip.from")),
+    );
+
     let upload_strings = format!(
         "const UP_MSG = {{ needKey: {}, failed: {}, done: {}, uploading: {}, retrying: {}, limit: {}, cancelling: {}, cancelled: {}, queued: {} }};\nconst UP_RETRIES = 3;",
         js_string(&t("upload.need_key")),
@@ -352,7 +423,7 @@ pub fn render(
       <img class="brand-mark" src="/icon.png" alt="" width="40" height="40" draggable="false">
       LanTransport
     </a>
-    <div class="top-actions">{upload_button}<select id="lang" aria-label="{lang_label}">{lang_options}</select></div>
+    <div class="top-actions">{clipboard_button}{upload_button}<select id="lang" aria-label="{lang_label}">{lang_options}</select></div>
   </div>
 </div>
 <div class="wrap">
@@ -384,6 +455,7 @@ pub fn render(
       <tbody id="list">{rows}{empty}</tbody>
     </table>
   </div>
+  {clipboard_modal}
   {upload_modal}
   <div class="foot" id="foot">{footer} · <a class="foot-brand" href="https://github.com/welpher/lantransport" target="_blank" rel="noreferrer noopener">LanTransport</a></div>
 </div>
@@ -392,6 +464,7 @@ pub fn render(
 {upload_strings}{PAGE_JS}
 </script>
 <script nonce="{nonce}">{UPLOAD_JS}</script>
+<script nonce="{nonce}">{clip_strings}{CLIP_JS}</script>
 "#,
         html_lang = escape_html(locale),
         title = escape_html(dir_name),
@@ -412,16 +485,20 @@ pub fn render(
         PAGE_JS = page_js(&filtered),
         nonce = escape_html(nonce),
         upload_modal = upload_modal,
+        clipboard_modal = clipboard_modal,
+        clipboard_button = clipboard_button,
         upload_button = upload_button,
         select_label = escape_html(&t("page.select")),
         select_all = escape_html(&t("page.select_all")),
         download_label = escape_html(&t("page.download")),
         cancel_label = escape_html(&t("page.cancel")),
         select_strings = select_strings,
+        clip_strings = clip_strings,
         upload_strings = upload_strings,
         STYLE = STYLE,
         UPLOAD_CSS = UPLOAD_CSS,
         UPLOAD_JS = UPLOAD_JS,
+        CLIP_JS = CLIP_JS,
     )
 }
 
@@ -1210,6 +1287,21 @@ const UPLOAD_CSS: &str = r#"
 }
 .keyrow input:focus { border-color: var(--accent); }
 .up-status { min-height: 18px; }
+.clip-text {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 96px;
+  resize: none;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+.clip-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.clip-actions { display: flex; gap: 8px; }
 .up-progress-row { display: flex; align-items: center; gap: 8px; }
 .up-progress-row .progress { flex: 1 1 auto; }
 .up-stop {
@@ -1747,6 +1839,165 @@ const UPLOAD_JS: &str = r#"
 })();
 "#;
 
+const CLIP_JS: &str = r#"
+(function () {
+  const openBtn = document.getElementById('clip-open');
+  if (!openBtn) return;
+  const modal = document.getElementById('clip-modal');
+  const closeBtn = document.getElementById('clip-close');
+  const field = document.getElementById('clip-text');
+  const meta = document.getElementById('clip-meta');
+  const status = document.getElementById('clip-status');
+  const pasteBtn = document.getElementById('clip-paste');
+  const copyBtn = document.getElementById('clip-copy');
+  const keyRow = document.getElementById('clip-keyrow');
+  const keyHint = document.getElementById('clip-key-hint');
+  const keyInput = document.getElementById('clip-key');
+  const keyClear = document.getElementById('clip-key-clear');
+  const storeKey = 'lantransport-upload-key';
+  let timer = null;
+  let value = '';
+
+  const key = () => { try { return localStorage.getItem(storeKey) || ''; } catch (e) { return ''; } };
+
+  function syncKey() {
+    const have = Boolean(key());
+    keyRow.hidden = have;
+    keyHint.hidden = have;
+    keyClear.hidden = !keyInput.value;
+  }
+  keyInput.addEventListener('input', () => {
+    try { localStorage.setItem(storeKey, keyInput.value.trim()); } catch (e) {}
+    syncKey();
+    if (key()) refresh();
+  });
+  keyClear.addEventListener('click', () => {
+    keyInput.value = '';
+    try { localStorage.removeItem(storeKey); } catch (e) {}
+    syncKey();
+    keyInput.focus();
+  });
+
+  function call(path, init) {
+    const found = key();
+    if (!found) {
+      status.textContent = CLIP_MSG.needKey;
+      return Promise.reject(new Error('no key'));
+    }
+    const options = init || {};
+    options.headers = Object.assign({}, options.headers, { 'X-Clipboard-Key': found });
+    options.cache = 'no-store';
+    return fetch(path, options);
+  }
+
+  function render(data) {
+    value = data && typeof data.text === 'string' ? data.text : '';
+    field.value = value;
+    copyBtn.disabled = !value;
+    if (data && data.at) {
+      const when = new Date(data.at * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      const who = data.peer === 'mac' ? CLIP_MSG.me : data.peer;
+      meta.textContent = CLIP_MSG.from.replace('{peer}', who).replace('{time}', when);
+    } else {
+      meta.textContent = '';
+    }
+  }
+
+  async function refresh() {
+    if (modal.hidden) return;
+    try {
+      const response = await call('/clipboard/items');
+      if (response.ok) render(await response.json());
+    } catch (error) {
+      // Closed or no key: the status line already says what to do.
+    }
+  }
+
+  async function setSlot(text) {
+    try {
+      const response = await call('/clipboard', { method: 'POST', body: text });
+      if (!response.ok) {
+        let message = '';
+        try { message = (await response.json()).message || ''; } catch (error) {}
+        status.textContent = message || CLIP_MSG.failed;
+        return;
+      }
+      status.textContent = CLIP_MSG.pasted;
+      await refresh();
+    } catch (error) {
+      // call() already explained a missing key.
+    }
+  }
+
+  openBtn.addEventListener('click', () => {
+    modal.hidden = false;
+    status.textContent = '';
+    keyInput.value = key();
+    syncKey();
+    render({});
+    refresh();
+    if (timer) clearInterval(timer);
+    timer = setInterval(refresh, 2000);
+  });
+  const closeModal = () => {
+    modal.hidden = true;
+    if (timer) clearInterval(timer);
+    timer = null;
+  };
+  closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !modal.hidden) closeModal(); });
+  document.addEventListener('visibilitychange', () => { if (!modal.hidden) refresh(); });
+
+  pasteBtn.addEventListener('click', async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) { status.textContent = CLIP_MSG.empty; return; }
+        await setSlot(text);
+        return;
+      }
+    } catch (error) {
+      // Permission denied or an insecure origin: fall back to a real paste.
+    }
+    // Plain http has no Clipboard API, so take the next paste event instead.
+    status.textContent = CLIP_MSG.pasteHint;
+    field.focus();
+  });
+  field.addEventListener('paste', event => {
+    const data = event.clipboardData || window.clipboardData;
+    const text = data ? data.getData('text') : '';
+    event.preventDefault();
+    if (text) setSlot(text);
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    if (!value) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(value);
+        copied = true;
+      }
+    } catch (error) {
+      copied = false;
+    }
+    if (!copied) {
+      // execCommand still works on plain http, where the Clipboard API is gone.
+      field.removeAttribute('readonly');
+      field.select();
+      try { copied = document.execCommand('copy'); } catch (error) { copied = false; }
+      field.setAttribute('readonly', 'readonly');
+      field.blur();
+    }
+    if (!copied) { status.textContent = CLIP_MSG.failed; return; }
+    status.textContent = CLIP_MSG.copied;
+    try { await call('/clipboard/clear', { method: 'POST' }); } catch (error) {}
+    await refresh();
+  });
+})();
+"#;
+
 /// One match from a recursive search, with the path relative to the folder the
 /// visitor is standing in.
 pub struct Found {
@@ -1936,7 +2187,7 @@ mod tests {
                 label: "share".into(),
             }],
         }];
-        let page = render("x", "/", &entries, 1, "en", "abc", false);
+        let page = render("x", "/", &entries, 1, "en", "abc", Features::default());
         assert!(!page.contains("<script>.txt"));
         assert!(page.contains("&lt;script&gt;.txt"));
     }

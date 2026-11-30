@@ -1,6 +1,7 @@
 //! The embedded read-only HTTP server.
 
 pub mod auth;
+pub mod clipboard;
 pub mod http;
 pub mod i18n;
 pub mod lan;
@@ -15,7 +16,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, SystemTime};
 
@@ -44,6 +45,19 @@ pub struct UploadNotice {
 
 pub type UploadHook = Arc<dyn Fn(UploadNotice) + Send + Sync>;
 
+/// The shared slot changed, so the window has something new to show.
+pub struct ClipboardNotice {
+    pub peer: std::net::IpAddr,
+}
+
+pub type ClipboardHook = Arc<dyn Fn(ClipboardNotice) + Send + Sync>;
+
+#[derive(Clone, Debug, Default)]
+pub struct ClipboardConfig {
+    pub enabled: bool,
+    pub key: String,
+}
+
 /// The page announces a drop and later says it is finished, so the app can
 /// start a row as soon as the first file lands and finish it at the end.
 pub struct UploadBatch {
@@ -65,6 +79,7 @@ pub struct Hooks {
     pub on_urls_changed: Option<Arc<dyn Fn() + Send + Sync>>,
     pub on_upload: Option<UploadHook>,
     pub on_batch_end: Option<BatchHook>,
+    pub on_clipboard: Option<ClipboardHook>,
 }
 
 pub struct ServerContext {
@@ -74,8 +89,12 @@ pub struct ServerContext {
     pub limiter: auth::AuthLimiter,
     pub upload: RwLock<UploadConfig>,
     pub upload_limiter: auth::AuthLimiter,
+    pub clipboard: RwLock<ClipboardConfig>,
+    pub clipboard_store: Mutex<clipboard::Store>,
+    pub clipboard_limiter: auth::AuthLimiter,
     pub on_upload: Option<UploadHook>,
     pub on_batch_end: Option<BatchHook>,
+    pub on_clipboard: Option<ClipboardHook>,
 }
 
 pub struct ServerHandle {
@@ -219,6 +238,7 @@ impl ServerHandle {
             on_urls_changed,
             on_upload,
             on_batch_end,
+            on_clipboard,
         } = hooks.unwrap_or_default();
         let context = Arc::new(ServerContext {
             log,
@@ -227,8 +247,12 @@ impl ServerHandle {
             limiter: auth::AuthLimiter::default(),
             upload: RwLock::new(upload),
             upload_limiter: auth::AuthLimiter::default(),
+            clipboard: RwLock::new(ClipboardConfig::default()),
+            clipboard_store: Mutex::new(clipboard::Store::default()),
+            clipboard_limiter: auth::AuthLimiter::default(),
             on_upload,
             on_batch_end,
+            on_clipboard,
         });
         let context_for_handle = Arc::clone(&context);
         let shutdown = Arc::new(AtomicBool::new(false));
@@ -309,6 +333,49 @@ impl ServerHandle {
             .upload
             .write()
             .unwrap_or_else(|error| error.into_inner()) = config;
+    }
+
+    pub fn set_clipboard(&self, config: ClipboardConfig) {
+        *self
+            .context
+            .clipboard
+            .write()
+            .unwrap_or_else(|error| error.into_inner()) = config;
+    }
+
+    /// What the window shows in the Clipboard tab, and the page polls.
+    pub fn clipboard_view(&self) -> clipboard::SlotView {
+        self.context
+            .clipboard_store
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .view()
+    }
+
+    /// Paste on the desktop: read the Mac clipboard into the slot.
+    pub fn clipboard_paste(&self, text: &str) {
+        self.context
+            .clipboard_store
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .set(text, "mac");
+    }
+
+    /// Copy on the desktop: take the slot, leaving it empty for the other side.
+    pub fn clipboard_take(&self) -> Option<clipboard::Slot> {
+        self.context
+            .clipboard_store
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take()
+    }
+
+    pub fn clipboard_clear(&self) {
+        self.context
+            .clipboard_store
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clear();
     }
 
     pub fn set_password(&self, password: Option<String>) {
@@ -438,6 +505,27 @@ fn handle_connection(mut stream: TcpStream, context: Arc<ServerContext>) {
                 break;
             }
             Ok(ReadOutcome::Request(request)) => {
+                // Only the clipboard takes a POST, and its body is small. Other
+                // POSTs fall through to the normal path, which answers 405 and
+                // drains the body so the connection can be reused.
+                if request.method == Method::Post {
+                    let path = http::split_target(&request.target).0;
+                    if path == "/clipboard" || path == "/clipboard/clear" {
+                        let (mut response, body_read) = if path == "/clipboard" {
+                            clipboard::post(&mut reader, &request, &context, peer)
+                        } else {
+                            let empty_body = request
+                                .header("content-length")
+                                .is_none_or(|value| value.trim() == "0");
+                            (clipboard::clear(&request, &context), empty_body)
+                        };
+                        let _ = http::write_response(&mut stream, false, false, &mut response);
+                        if !body_read {
+                            close_with_unread_body(&mut reader, &stream);
+                        }
+                        break;
+                    }
+                }
                 if request.method == Method::Put {
                     let _ = stream.set_read_timeout(Some(Duration::from_secs(300)));
                     if request

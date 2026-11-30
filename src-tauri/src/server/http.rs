@@ -17,6 +17,7 @@ pub enum Method {
     Get,
     Head,
     Put,
+    Post,
     Other(String),
 }
 
@@ -26,6 +27,7 @@ impl Method {
             "GET" => Method::Get,
             "HEAD" => Method::Head,
             "PUT" => Method::Put,
+            "POST" => Method::Post,
             other => Method::Other(other.to_string()),
         }
     }

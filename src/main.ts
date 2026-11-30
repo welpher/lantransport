@@ -14,6 +14,7 @@ interface Settings {
   auto_start: boolean;
   minimize_to_tray: boolean;
   allow_uploads: boolean;
+  allow_clipboard: boolean;
   upload_key: string;
   max_upload_mb: number;
   locale: string;
@@ -39,6 +40,7 @@ interface Snapshot {
   started_at_ms: number | null;
   last_error: string | null;
   recent: RecentUpload[];
+  clipboard: { text?: string; peer?: string; at?: number };
 }
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -54,10 +56,23 @@ const elements = {
   locale: $<HTMLSelectElement>("locale"),
   tabShare: $<HTMLButtonElement>("tab-share"),
   tabSettings: $<HTMLButtonElement>("tab-settings"),
+  tabClipboard: $<HTMLButtonElement>("tab-clipboard"),
   tabActivity: $<HTMLButtonElement>("tab-activity"),
   sharePanel: $("share-panel"),
   settingsPanel: $("settings-panel"),
   activityPanel: $("activity-panel"),
+  clipboardPanel: $("clipboard-panel"),
+  clipboardLabel: $("clipboard-label"),
+  clipboardHint: $("clipboard-hint"),
+  clipboardText: $<HTMLTextAreaElement>("clipboard-text"),
+  clipboardMeta: $("clipboard-meta"),
+  clipboardPaste: $<HTMLButtonElement>("clipboard-paste"),
+  clipboardCopy: $<HTMLButtonElement>("clipboard-copy"),
+  clipboardHelp: $("clipboard-help"),
+  clipboardSettingsLabel: $("clipboard-settings-label"),
+  allowClipboard: $<HTMLInputElement>("allow-clipboard"),
+  allowClipboardLabel: $("allow-clipboard-label"),
+  clipboardSettingsHint: $("clipboard-settings-hint"),
   activityLabel: $("activity-label"),
   activityHint: $("activity-hint"),
   recent: $("recent"),
@@ -118,7 +133,7 @@ const elements = {
 
 let snapshot: Snapshot | null = null;
 let locale = "en";
-let tab: "share" | "settings" | "activity" = "share";
+let tab: "share" | "clipboard" | "activity" | "settings" = "share";
 let busy = false;
 let localError: string | null = null;
 let qrFor: string | null = null;
@@ -229,7 +244,19 @@ function text() {
     dropKnown: t("ui.drop_known"),
     tabShare: t("ui.tab_share"),
     tabSettings: t("ui.tab_settings"),
+    tabClipboard: t("ui.tab_clipboard"),
     tabActivity: t("ui.tab_activity"),
+    clipboardTitle: t("ui.clipboard_title"),
+    clipboardHint: t("ui.clipboard_hint"),
+    clipboardPaste: t("ui.clipboard_paste"),
+    clipboardCopy: t("ui.clipboard_copy"),
+    clipboardEmpty: t("ui.clipboard_empty"),
+    clipboardFrom: t("ui.clipboard_from"),
+    clipboardMe: t("ui.clipboard_me"),
+    clipboardHelp: t("ui.clipboard_help"),
+    clipboardSettings: t("ui.clipboard_settings"),
+    clipboardSettingsAllow: t("ui.clipboard_settings_allow"),
+    clipboardSettingsHint: t("ui.clipboard_settings_hint"),
     activityTitle: t("ui.recent_title"),
     activityHint: t("ui.recent_hint"),
     recentEmpty: t("ui.recent_empty"),
@@ -349,6 +376,31 @@ function renderRecent(): void {
   elements.recent.replaceChildren(...rows);
 }
 
+function renderClipboard(): void {
+  const label = text();
+  const slot = snapshot?.clipboard ?? {};
+  const running = snapshot?.running ?? false;
+  elements.clipboardText.value = slot.text ?? "";
+  elements.clipboardText.placeholder = label.clipboardEmpty;
+  if (slot.text) {
+    const peer =
+      slot.peer === "mac" || !slot.peer ? label.clipboardMe : slot.peer;
+    const time = slot.at
+      ? new Date(slot.at * 1000).toLocaleTimeString(locale, {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+    elements.clipboardMeta.textContent = label.clipboardFrom
+      .replace("{peer}", peer)
+      .replace("{time}", time);
+  } else {
+    elements.clipboardMeta.textContent = "";
+  }
+  elements.clipboardCopy.disabled = !slot.text || !running;
+  elements.clipboardPaste.disabled = !running || !elements.allowClipboard.checked;
+}
+
 function renderFolders(): void {
   const label = text();
   const rows = draft.shares.map((path, index) => {
@@ -407,18 +459,24 @@ function apply(): void {
 
   elements.tagline.textContent = label.tagline;
   elements.tabShare.textContent = label.tabShare;
+  elements.tabClipboard.textContent = label.tabClipboard;
   elements.tabSettings.textContent = label.tabSettings;
   elements.tabActivity.textContent = label.tabActivity;
   elements.activityLabel.textContent = label.activityTitle;
   elements.activityHint.textContent = label.activityHint;
   renderRecent();
-  elements.tabShare.classList.toggle("active", tab === "share");
-  elements.tabSettings.classList.toggle("active", tab === "settings");
-  elements.tabActivity.classList.toggle("active", tab === "activity");
-  elements.tabShare.setAttribute("aria-selected", String(tab === "share"));
-  elements.tabSettings.setAttribute("aria-selected", String(tab === "settings"));
-  elements.tabActivity.setAttribute("aria-selected", String(tab === "activity"));
+  renderClipboard();
+  for (const [name, element] of [
+    ["share", elements.tabShare],
+    ["clipboard", elements.tabClipboard],
+    ["activity", elements.tabActivity],
+    ["settings", elements.tabSettings],
+  ] as const) {
+    element.classList.toggle("active", tab === name);
+    element.setAttribute("aria-selected", String(tab === name));
+  }
   elements.sharePanel.hidden = tab !== "share";
+  elements.clipboardPanel.hidden = tab !== "clipboard";
   elements.settingsPanel.hidden = tab !== "settings";
   elements.activityPanel.hidden = tab !== "activity";
   elements.connectionLabel.textContent = label.groupConnection;
@@ -454,6 +512,15 @@ function apply(): void {
   elements.run.textContent = running ? label.stop : label.start;
   elements.run.classList.toggle("stop", running);
   elements.open.textContent = label.open;
+  elements.clipboardLabel.textContent = label.clipboardTitle;
+  elements.clipboardHint.textContent = label.clipboardHint;
+  elements.clipboardPaste.textContent = label.clipboardPaste;
+  elements.clipboardCopy.textContent = label.clipboardCopy;
+  elements.clipboardHelp.textContent = label.clipboardHelp;
+  elements.clipboardSettingsLabel.textContent = label.clipboardSettings;
+  elements.allowClipboardLabel.textContent = label.clipboardSettingsAllow;
+  elements.clipboardSettingsHint.textContent = label.clipboardSettingsHint;
+  elements.allowClipboard.checked = snapshot?.settings.allow_clipboard ?? true;
   elements.autoStartLabel.textContent = label.autoStart;
   elements.trayLabel.textContent = label.tray;
   elements.theme.setAttribute("aria-label", label.theme);
@@ -489,7 +556,9 @@ function apply(): void {
   }
   elements.shareKey.textContent = settings?.upload_key ?? "";
   elements.allowUploads.checked = settings?.allow_uploads ?? false;
-  elements.uploadSettings.hidden = !(settings?.allow_uploads ?? false);
+  elements.uploadSettings.hidden = !(
+    (settings?.allow_uploads ?? false) || (settings?.allow_clipboard ?? true)
+  );
   elements.uploadKey.textContent = settings?.upload_key || "—";
   elements.copyKey.textContent = label.copy;
   elements.copyKey.disabled = !settings?.upload_key;
@@ -844,6 +913,43 @@ elements.passwordClear.addEventListener("click", () => {
   if (passwordTimer !== null) window.clearTimeout(passwordTimer);
   void persistPassword(null);
   elements.password.focus();
+});
+elements.tabClipboard.addEventListener("click", () => {
+  tab = "clipboard";
+  apply();
+});
+elements.allowClipboard.addEventListener("change", () => {
+  void invoke("update_clipboard", { allow: elements.allowClipboard.checked })
+    .then((next) => {
+      snapshot = next as Snapshot;
+      localError = null;
+    })
+    .catch((error) => {
+      localError = String(error);
+    })
+    .finally(() => apply());
+});
+elements.clipboardPaste.addEventListener("click", () => {
+  void invoke("clipboard_paste")
+    .then((next) => {
+      snapshot = next as Snapshot;
+      localError = null;
+    })
+    .catch((error) => {
+      localError = String(error);
+    })
+    .finally(() => apply());
+});
+elements.clipboardCopy.addEventListener("click", () => {
+  void invoke("clipboard_copy")
+    .then((next) => {
+      snapshot = next as Snapshot;
+      localError = null;
+    })
+    .catch((error) => {
+      localError = String(error);
+    })
+    .finally(() => apply());
 });
 elements.tabShare.addEventListener("click", () => {
   tab = "share";

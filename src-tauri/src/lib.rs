@@ -83,6 +83,10 @@ pub fn run() {
             commands::update_prefs,
             commands::update_upload,
             commands::update_password,
+            commands::update_clipboard,
+            commands::clipboard_paste,
+            commands::clipboard_copy,
+            commands::clipboard_clear,
             commands::check_port,
             commands::open_folder_command,
         ])

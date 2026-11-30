@@ -24,6 +24,12 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
             .header("Content-Type", "text/plain; charset=utf-8");
     }
 
+    if request.method == Method::Post {
+        return Response::empty(405)
+            .header("Allow", "GET, HEAD, PUT")
+            .header("Content-Type", "text/plain; charset=utf-8");
+    }
+
     let locale = i18n::from_request(request);
     let (raw_path, raw_query) = split_target(&request.target);
     let decoded = percent_decode_str(raw_path)
@@ -33,6 +39,9 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
         return simple(400, locale);
     }
 
+    if decoded == "/clipboard/items" {
+        return super::clipboard::items(request, ctx);
+    }
     if decoded == "/upload" && request.method == Method::Head {
         return super::upload::probe(request, ctx);
     }
@@ -125,7 +134,12 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
             .read()
             .map(|config| config.enabled && !config.key.is_empty())
             .unwrap_or(false);
-        return serve_listing(&ctx.mounts, &dirs, &decoded, locale, uploads);
+        let clipboard = ctx
+            .clipboard
+            .read()
+            .map(|config| config.enabled && !config.key.is_empty())
+            .unwrap_or(false);
+        return serve_listing(&ctx.mounts, &dirs, &decoded, locale, uploads, clipboard);
     }
 
     let requested_mount = super::http::query_param(&request.target, "src")
@@ -215,6 +229,7 @@ fn serve_listing(
     url_path: &str,
     locale: &str,
     uploads: bool,
+    clipboard: bool,
 ) -> Response {
     let mut merged: BTreeMap<String, Entry> = BTreeMap::new();
     let mut readable = false;
@@ -275,7 +290,13 @@ fn serve_listing(
     };
     let nonce = nonce();
     let page = listing::render(
-        &dir_name, url_path, &entries, total_size, locale, &nonce, uploads,
+        &dir_name,
+        url_path,
+        &entries,
+        total_size,
+        locale,
+        &nonce,
+        listing::Features { uploads, clipboard },
     );
     Response::html(200, page)
         .header("Cache-Control", "no-store")
