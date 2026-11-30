@@ -1245,7 +1245,7 @@ const UPLOAD_JS: &str = r#"
   const retryBtn = document.getElementById('up-retry');
   const cancelBtn = document.getElementById('up-cancel');
   let retryItems = [];
-  let active = null;
+  const active = new Set();
   let cancelled = false;
   let uploading = false;
   const progress = document.getElementById('up-progress');
@@ -1536,11 +1536,19 @@ const UPLOAD_JS: &str = r#"
     }
   }
 
+  // Below this size a resume is not worth a round trip: PUT straight away and
+  // let the server start the file over if an earlier attempt left a part.
+  const RESUME_MIN = 1024 * 1024;
+
   async function send(item, key, onProgress, batch) {
     const file = item.file;
     const url = uploadUrl(item, batch);
-    const offset = Math.min(await bytesAlreadyThere(url, key), file.size);
-    if (file.size > 0 && offset >= file.size) return;
+    const resume = file.size >= RESUME_MIN;
+    const offset = resume ? Math.min(await bytesAlreadyThere(url, key), file.size) : 0;
+    if (file.size > 0 && offset >= file.size) {
+      onProgress(file.size);
+      return;
+    }
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('PUT', url);
@@ -1550,16 +1558,17 @@ const UPLOAD_JS: &str = r#"
       xhr.upload.onprogress = event => {
         if (event.lengthComputable) onProgress(offset + event.loaded);
       };
-      active = xhr;
+      active.add(xhr);
+      const done = () => active.delete(xhr);
       xhr.onload = () => {
-        active = null;
+        done();
         if (xhr.status >= 200 && xhr.status < 300) return resolve();
         let message = '';
         try { message = JSON.parse(xhr.responseText).message || ''; } catch (e) {}
         reject(new Error(message || ('HTTP ' + xhr.status)));
       };
-      xhr.onerror = () => { active = null; reject(new Error('network')); };
-      xhr.onabort = () => { active = null; reject(new Error('cancelled')); };
+      xhr.onerror = () => { done(); reject(new Error('network')); };
+      xhr.onabort = () => { done(); reject(new Error('cancelled')); };
       xhr.send(offset > 0 ? file.slice(offset) : file);
     });
   }
@@ -1609,15 +1618,21 @@ const UPLOAD_JS: &str = r#"
       const total = items.reduce((sum, item) => sum + item.file.size, 0);
       const batch = items.length > 1 ? newBatch() : '';
       const label = batch ? batchLabel(items) : '';
-      let sent = 0;
+      // Small files are latency-bound (one request each), so a few of them go at
+      // once; a handful of big files share the link anyway and stay serial.
+      const workers =
+        items.length > 1 && total / items.length <= 8 * 1024 * 1024 ? 3 : 1;
+      const inFlight = new Array(items.length).fill(0);
+      let finished = 0;
+      let finishedBytes = 0;
       const startedAt = performance.now();
-      const report = (index, loaded) => {
-        const current = sent + loaded;
+      const report = () => {
+        const current = finishedBytes + inFlight.reduce((sum, value) => sum + value, 0);
         const percent = total > 0 ? Math.min(100, Math.round(current / total * 100)) : 100;
         const elapsed = Math.max(0.2, (performance.now() - startedAt) / 1000);
         const speed = current / elapsed;
         const eta = speed > 0 && total > current ? (total - current) / speed : 0;
-        status.textContent = (index + 1) + '/' + items.length + ' · ' + percent + '% · '
+        status.textContent = finished + '/' + items.length + ' · ' + percent + '% · '
           + humanSpeed(speed) + ' · ' + formatEta(eta)
           + (queued > 0 ? ' · ' + UP_MSG.queued.replace('{n}', String(queued)) : '');
         progressRow.hidden = false;
@@ -1626,35 +1641,51 @@ const UPLOAD_JS: &str = r#"
       const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       if (batch) await startBatch(batch, label, items.length, total, key);
       cancelBtn.hidden = false;
-      for (let index = 0; index < items.length && !cancelled; index++) {
-        report(index, 0);
-        let attempt = 0;
-        while (true) {
-          try {
-            await send(items[index], key, loaded => report(index, loaded), batch);
-            sent += items[index].file.size;
-            break;
-          } catch (error) {
-            if (cancelled) break;
-            // The next attempt asks how much arrived and continues from there,
-            // so a flaky Wi-Fi blip usually repairs itself.
-            attempt++;
-            if (attempt <= UP_RETRIES) {
-              status.textContent = UP_MSG.retrying
-                .replace('{n}', String(attempt))
-                .replace('{total}', String(UP_RETRIES));
-              await sleep(attempt === 1 ? 1000 : 3000);
-              if (cancelled) break;
-              continue;
+      let next = 0;
+      const worker = async () => {
+        while (!cancelled) {
+          const index = next++;
+          if (index >= items.length) return;
+          const item = items[index];
+          let attempt = 0;
+          while (true) {
+            try {
+              await send(item, key, loaded => {
+                inFlight[index] = loaded;
+                report();
+              }, batch);
+              inFlight[index] = 0;
+              finishedBytes += item.file.size;
+              finished++;
+              report();
+              break;
+            } catch (error) {
+              if (cancelled) return;
+              // The next attempt asks how much arrived and continues from there,
+              // so a flaky Wi-Fi blip usually repairs itself.
+              attempt++;
+              if (attempt <= UP_RETRIES) {
+                status.textContent = UP_MSG.retrying
+                  .replace('{n}', String(attempt))
+                  .replace('{total}', String(UP_RETRIES));
+                await sleep(attempt === 1 ? 1000 : 3000);
+                if (cancelled) return;
+                continue;
+              }
+              failed++;
+              lastError = error.message || UP_MSG.failed;
+              retryItems.push(item);
+              inFlight[index] = 0;
+              report();
+              status.textContent = item.path + ' · ' + lastError;
+              break;
             }
-            failed++;
-            lastError = error.message || UP_MSG.failed;
-            retryItems.push(items[index]);
-            status.textContent = items[index].path + ' · ' + lastError;
-            break;
           }
         }
-      }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(workers, items.length) }, () => worker()),
+      );
       if (!cancelled) for (const dir of job.folders) await makeFolder(dir, key);
       if (batch) await endBatch(batch, label, key);
       truncated = truncated || job.truncated;
@@ -1705,7 +1736,7 @@ const UPLOAD_JS: &str = r#"
     cancelled = true;
     cancelBtn.hidden = true;
     status.textContent = UP_MSG.cancelling;
-    if (active) active.abort();
+    for (const xhr of Array.from(active)) xhr.abort();
   });
 
   retryBtn.addEventListener('click', () => {
