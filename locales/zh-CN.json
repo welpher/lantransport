@@ -190,5 +190,6 @@
   "clip.key_hint": "和在 App 里「上传」那里看到的 key 是同一个。",
   "ui.clipboard_off": "开始共享后可用",
   "clip.hint_title": "怎么用",
-  "error.clipboard_off": "开始共享后才能用剪贴板。"
+  "error.clipboard_off": "开始共享后才能用剪贴板。",
+  "clip.placeholder": "按 ⌘V（Windows 是 Ctrl+V）粘贴，或直接输入"
 }
