@@ -1,6 +1,6 @@
 [package]
 name = "lantransport"
-version = "0.3.4"
+version = "0.4.0"
 description = "Share files across your local network"
 authors = ["welpher"]
 edition = "2024"
