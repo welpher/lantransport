@@ -1,3 +1,5 @@
+import pkg from "../package.json";
+
 const params = new URLSearchParams(location.search);
 const running = params.get("mode") === "running";
 const uploads = params.get("uploads") === "1";
@@ -5,7 +7,7 @@ const lang = params.get("lang") ?? "en";
 const locale = lang === "zh" || lang === "zh-CN" ? "zh-CN" : "en";
 
 const snapshot = {
-  version: "0.3.4",
+  version: pkg.version,
   platform: "macos",
   settings: {
     shares: params.get("empty") === "1" ? [] : ["/Users/me/Downloads", "/Volumes/Photos"],

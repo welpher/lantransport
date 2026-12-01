@@ -14,15 +14,15 @@ No account, no cloud, no relay: the files never leave your network.
 │  ▪ LanTransport            ● Sharing    Theme  English   │
 │    Turn any folder into a LAN file page                  │
 │                                                          │
-│    Share   Activity   Settings          [Stop sharing]   │
+│    Share  Clipboard  Activity  Settings   [Stop sharing] │
 │                                                          │
 │    Folders                                  [Add folder] │
 │    /Users/me/Downloads                      [Open] [×]   │
 │                                                          │
 │    Sharing  /Users/me/Downloads                  ● Live  │
 │    ┌──────┐   Links                          [Copy]      │
-│    │ ▓▓▓▓ │   http://192.168.1.24:8123                   │
-│    │ ▓▓▓▓ │   http://192.168.1.31:8123                   │
+│    │ ▓▓▓▓ │   http://192.168.1.24:8787                   │
+│    │ ▓▓▓▓ │   http://192.168.1.31:8787                   │
 │    │ ▓▓▓▓ │   [Open in browser]                          │
 │    └──────┘                                              │
 │    Upload key  k7m3qp9x2f  [Copy key] [Upload link]      │
@@ -38,16 +38,33 @@ No account, no cloud, no relay: the files never leave your network.
 - **Read-only by default**: browse, preview, download; Range requests so downloads resume
 - **ZIP download from the folder row** — streamed, so a 2 GB folder starts
   immediately and nothing is written to disk
-- **Sortable list**: name, size or modified time, ascending or descending — the choice is remembered, and **refresh** re-reads the folder without reloading the page
-- **Optional password** for browsing (HTTP Basic, username `share`)
+- **Select files and download just those as a ZIP**
+- **Sortable, searchable list**: name, size or modified time, ascending or
+  descending — the choice is remembered. Filter by name as you type; press Enter
+  to search this folder and everything below it. **Refresh** re-reads the folder
+  without reloading the page
+- **Optional password** for browsing (HTTP Basic, username `share`); the port
+  defaults to 8787 and is set in Settings
 - **Key-gated uploads**: rotate the key anytime; files land in the folder the visitor
-  is browsing (the first folder's `uploads/` is used by older links)
+  is browsing (the first folder's `uploads/` is used by older links). The per-file
+  size limit is set in Settings and defaults to 4096 MB
+- **Drop uploads anywhere**: with the upload key entered, drop files or folders
+  anywhere on the share page, not just on the drop zone. The upload dialog shows
+  progress, speed and time left, with a cancel button; cancelling keeps what
+  already arrived
 - **Folder upload**: drop a folder on the share page and its folders are
-  recreated; empty folders included, 2000 files max per drop
-- **Shared clipboard**: one text slot between the window and the page — paste on
-  one side, copy on the other, and copying empties it again
+  recreated; empty folders included. A folder drop stops at 2000 files and says so
+- **Activity tab**: the last 50 uploads, saved in `recent.json` and kept across
+  restarts. Each row shows size, sender and time, and its Open arrow reveals the
+  folder that received the upload; a folder drop is one row with a file count
+- **Desktop notification** when an upload arrives, with the sender and size
+- **Clipboard tab**: one text slot between the window and the page — paste on
+  one side, copy on the other, and copying empties it again. Text only, up to 8 KB,
+  kept in memory and expires after an hour; it is on by default and can be turned
+  off in Settings
 - **QR code** for the LAN link, one click to copy
-- **Tray app**: keeps sharing while the window is closed; start/stop from the tray
+- **Tray app**: keeps sharing while the window is closed; can start sharing when
+  it opens, and start/stop from the tray
 - **Always LAN-bound**: the server listens on your local network; there is no local-only mode to misconfigure
 - **Cross-platform**: macOS 12+ (Intel & Apple Silicon), Windows 10+, Linux
 - **Light/dark** follows the system, or pin it from the header; English and 中文 today, more via [Weblate](docs/TRANSLATING.md)
@@ -163,7 +180,7 @@ and release infrastructure.
 ## Roadmap
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). Near-term: code signing, auto-update,
-per-folder links, upload history and a clipboard channel.
+per-folder links and upload history.
 
 ## License
 
