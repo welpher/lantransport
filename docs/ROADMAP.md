@@ -18,14 +18,17 @@
 - [x] Resumable uploads: a dropped connection continues from the last byte
 - [x] Desktop notification when a file is received
 - [x] Select files on the web page and download just those as a ZIP
+- [x] Shared clipboard: one text slot between the window and the page (no upload key
+  needed; on by default, can be turned off in Settings)
+- [x] Upload history in the Activity tab (last 50, kept across restarts)
 
 ## Next
 
 - [ ] Code signing + notarization (macOS), Authenticode (Windows)
 - [ ] Auto-update via GitHub Releases
 - [ ] Per-folder upload links instead of a global key
-- [ ] Upload progress list + history in the desktop app
-- [ ] Clipboard channel (text + images) between devices
+- [ ] Live upload progress in the Activity tab and the tray tooltip
+- [ ] Clipboard images
 - [ ] Connect hosted Weblate and open translation PRs
 
 ## Later
