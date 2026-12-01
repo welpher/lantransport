@@ -39,9 +39,6 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
         return simple(400, locale);
     }
 
-    if decoded == "/clipboard/items" {
-        return super::clipboard::items(request, ctx);
-    }
     if decoded == "/upload" && request.method == Method::Head {
         return super::upload::probe(request, ctx);
     }
@@ -89,6 +86,10 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
         }
     }
 
+    if decoded == "/clipboard/items" {
+        return super::clipboard::items(request, ctx);
+    }
+
     let Some(segments) = paths::segments(&decoded) else {
         return simple(404, locale);
     };
@@ -132,12 +133,12 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
         let uploads = ctx
             .upload
             .read()
-            .map(|config| config.enabled && !config.key.is_empty())
+            .map(|config| config.enabled)
             .unwrap_or(false);
         let clipboard = ctx
             .clipboard
             .read()
-            .map(|config| config.enabled && !config.key.is_empty())
+            .map(|config| config.enabled)
             .unwrap_or(false);
         return serve_listing(&ctx.mounts, &dirs, &decoded, locale, uploads, clipboard);
     }

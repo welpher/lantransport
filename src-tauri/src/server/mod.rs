@@ -55,7 +55,6 @@ pub type ClipboardHook = Arc<dyn Fn(ClipboardNotice) + Send + Sync>;
 #[derive(Clone, Debug, Default)]
 pub struct ClipboardConfig {
     pub enabled: bool,
-    pub key: String,
 }
 
 /// The page announces a drop and later says it is finished, so the app can

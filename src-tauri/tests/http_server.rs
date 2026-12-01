@@ -482,10 +482,7 @@ fn clipboard_server(name: &str) -> (std::path::PathBuf, ServerHandle) {
         None,
     )
     .expect("server starts");
-    server.set_clipboard(lantransport_lib::server::ClipboardConfig {
-        enabled: true,
-        key: "k3y".into(),
-    });
+    server.set_clipboard(lantransport_lib::server::ClipboardConfig { enabled: true });
     (root, server)
 }
 
@@ -506,33 +503,18 @@ fn the_clipboard_slot_is_one_value_that_empties_on_request() {
     let port = server.port;
 
     let empty = get(port, "/clipboard/items");
-    // The page proves its key with a header, not a cookie.
-    assert_eq!(empty.status, 403, "no key means no clipboard");
-    let empty = send(
-        port,
-        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nX-Clipboard-Key: k3y\r\nConnection: close\r\n\r\n",
-    );
-    assert_eq!(empty.status, 200);
+    assert_eq!(empty.status, 200, "no key needed, like browsing");
     assert_eq!(empty.text(), "{}");
 
-    assert_eq!(
-        post(port, "/clipboard", Some("nope"), "x").status,
-        403,
-        "a wrong key is refused"
-    );
-    assert_eq!(post(port, "/clipboard", Some("k3y"), "  \r\n").status, 400);
+    assert_eq!(post(port, "/clipboard", None, "  \r\n").status, 400);
     let too_long = "a".repeat(9 * 1024);
-    assert_eq!(post(port, "/clipboard", Some("k3y"), &too_long).status, 413);
+    assert_eq!(post(port, "/clipboard", None, &too_long).status, 413);
 
     assert_eq!(
-        post(port, "/clipboard", Some("k3y"), "https://example.com/x").status,
+        post(port, "/clipboard", None, "https://example.com/x").status,
         201
     );
-    let filled = send(
-        port,
-        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nX-Clipboard-Key: k3y\r\nConnection: close\r\n\r\n",
-    );
-    let filled = filled.text();
+    let filled = get(port, "/clipboard/items").text();
     assert!(filled.contains("https://example.com/x"), "got {filled}");
     assert!(
         filled.contains("127.0.0.1"),
@@ -540,24 +522,25 @@ fn the_clipboard_slot_is_one_value_that_empties_on_request() {
     );
 
     // Copying on the other side clears it for both.
-    assert_eq!(post(port, "/clipboard/clear", Some("k3y"), "").status, 204);
-    let cleared = send(
-        port,
-        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nX-Clipboard-Key: k3y\r\nConnection: close\r\n\r\n",
-    );
-    assert_eq!(cleared.text(), "{}");
+    assert_eq!(post(port, "/clipboard/clear", None, "").status, 204);
+    assert_eq!(get(port, "/clipboard/items").text(), "{}");
 }
 
 #[test]
-fn the_clipboard_is_off_until_it_is_enabled() {
-    let root = temp_root("clipboard-off");
-    let server = start(&root, None);
-    let reply = send(
+fn the_clipboard_is_behind_the_browsing_password() {
+    let root = temp_root("clipboard-password");
+    let server = start(&root, Some("secret-pass"));
+    server.set_clipboard(lantransport_lib::server::ClipboardConfig { enabled: true });
+    let without = send(
         server.port,
-        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nX-Clipboard-Key: k3y\r\nConnection: close\r\n\r\n",
+        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n",
     );
-    assert_eq!(reply.status, 403);
-    assert!(reply.text().contains("clipboard.err.disabled"));
+    assert_eq!(without.status, 401, "the password covers the clipboard too");
+    let with = send(
+        server.port,
+        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nAuthorization: Basic c2hhcmU6c2VjcmV0LXBhc3M=\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(with.status, 200);
 }
 
 #[test]

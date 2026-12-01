@@ -558,9 +558,7 @@ function apply(): void {
   }
   elements.shareKey.textContent = settings?.upload_key ?? "";
   elements.allowUploads.checked = settings?.allow_uploads ?? false;
-  elements.uploadSettings.hidden = !(
-    (settings?.allow_uploads ?? false) || (settings?.allow_clipboard ?? true)
-  );
+  elements.uploadSettings.hidden = !(settings?.allow_uploads ?? false);
   elements.uploadKey.textContent = settings?.upload_key || "—";
   elements.copyKey.textContent = label.copy;
   elements.copyKey.disabled = !settings?.upload_key;

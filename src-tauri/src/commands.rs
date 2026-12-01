@@ -84,12 +84,11 @@ pub fn error_code(error: &StartError) -> String {
     .to_string()
 }
 
-/// The clipboard shares the upload key, so the page does not have to ask for a
-/// second one; the toggle only decides whether the slot is served at all.
+/// No key: the toggle is the gate, and the browsing password covers the rest —
+/// the clipboard is as reachable as the file list next to it.
 pub fn clipboard_config(settings: &crate::settings::Settings) -> crate::server::ClipboardConfig {
     crate::server::ClipboardConfig {
-        enabled: settings.allow_clipboard && !settings.upload_key.is_empty(),
-        key: settings.upload_key.clone(),
+        enabled: settings.allow_clipboard,
     }
 }
 

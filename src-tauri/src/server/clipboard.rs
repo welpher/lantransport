@@ -89,26 +89,22 @@ impl Store {
 
 use std::io::BufRead;
 
-use super::http::{Request, Response, query_param};
+use super::http::{Request, Response};
 use super::i18n;
 use super::{ServerContext, log_event};
 
-fn key_ok(request: &Request, ctx: &ServerContext) -> Result<(), &'static str> {
+/// The clipboard is open to whoever can see the page, like browsing is; the
+/// toggle (and the browsing password, checked before this runs) are the gate.
+fn enabled(ctx: &ServerContext) -> Result<(), &'static str> {
     let config = ctx
         .clipboard
         .read()
         .unwrap_or_else(|error| error.into_inner())
         .clone();
-    if !config.enabled || config.key.is_empty() {
-        return Err("clipboard.err.disabled");
-    }
-    let supplied = request
-        .header("x-clipboard-key")
-        .map(str::to_string)
-        .or_else(|| query_param(&request.target, "key"));
-    match supplied {
-        Some(key) if super::auth::constant_time_eq(key.as_bytes(), config.key.as_bytes()) => Ok(()),
-        _ => Err("clipboard.err.wrong_key"),
+    if config.enabled {
+        Ok(())
+    } else {
+        Err("clipboard.err.disabled")
     }
 }
 
@@ -125,7 +121,7 @@ fn fail(status: u16, locale: &str, key: &str) -> Response {
 /// `GET /clipboard/items` — what is in the slot right now.
 pub fn items(request: &Request, ctx: &ServerContext) -> Response {
     let locale = i18n::from_request(request);
-    if let Err(key) = key_ok(request, ctx) {
+    if let Err(key) = enabled(ctx) {
         return fail(403, locale, key);
     }
     let view = ctx
@@ -146,7 +142,7 @@ pub fn post<R: BufRead>(
     peer: std::net::IpAddr,
 ) -> (Response, bool) {
     let locale = i18n::from_request(request);
-    if let Err(key) = key_ok(request, ctx) {
+    if let Err(key) = enabled(ctx) {
         return (fail(403, locale, key), false);
     }
     if let Some(seconds) = ctx.clipboard_limiter.blocked_for(peer) {
@@ -197,7 +193,7 @@ pub fn post<R: BufRead>(
 /// `POST /clipboard/clear` — copy happened on the other side, or the user asked.
 pub fn clear(request: &Request, ctx: &ServerContext) -> Response {
     let locale = i18n::from_request(request);
-    if let Err(key) = key_ok(request, ctx) {
+    if let Err(key) = enabled(ctx) {
         return fail(403, locale, key);
     }
     ctx.clipboard_store
