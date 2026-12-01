@@ -2157,7 +2157,7 @@ dependencies = [
 
 [[package]]
 name = "lantransport"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
