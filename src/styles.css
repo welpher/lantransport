@@ -298,6 +298,10 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
   cursor: pointer;
 }
 .primary:hover { filter: brightness(1.06); }
+/* .btn:hover repaints the label with the accent colour; on an accent-filled
+   button that made the text vanish. */
+.btn.primary { color: #fff; }
+.btn.primary:hover { color: #fff; border-color: transparent; }
 .primary:disabled { opacity: 0.6; cursor: default; filter: none; }
 .primary.stop { background: transparent; color: var(--danger); border: 1px solid var(--line); font-weight: 500; }
 .error {

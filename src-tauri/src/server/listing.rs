@@ -918,6 +918,13 @@ tbody tr:hover { background: var(--row-hover); }
   cursor: pointer;
 }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.btn.primary:hover { color: #fff; filter: brightness(1.06); }
+.btn:disabled { opacity: .5; pointer-events: none; }
 .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
 .foot { margin-top: 16px; font-size: 12px; color: var(--muted); text-align: center; }
 .brand { color: inherit; text-decoration: none; opacity: .7; }
