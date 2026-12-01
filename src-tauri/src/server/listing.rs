@@ -226,15 +226,19 @@ pub fn render(
       <strong>{title}</strong>
       <button class="icon-x" id="clip-close" type="button" aria-label="{close}">×</button>
     </div>
-    <p class="hint key-hint">{hint}</p>
+    <div class="note" role="note">
+      <strong class="note-title">{hint_title}</strong>
+      <p>{hint}</p>
+      <p id="clip-key-hint" hidden>{key_hint}</p>
+    </div>
     <div class="keyrow" id="clip-keyrow" hidden>
       <div class="keyfield">
         <input id="clip-key" type="password" placeholder="{key}" autocomplete="off" spellcheck="false">
         <button class="clear-btn" id="clip-key-clear" type="button" aria-label="{clear}" title="{clear}" hidden>×</button>
       </div>
     </div>
-    <p class="hint" id="clip-key-hint" hidden>{key_hint}</p>
     <textarea class="clip-text" id="clip-text" rows="4" readonly spellcheck="false"></textarea>
+    <p class="hint clip-status" id="clip-status"></p>
     <div class="clip-row">
       <span class="hint" id="clip-meta"></span>
       <span class="clip-actions">
@@ -242,12 +246,12 @@ pub fn render(
         <button class="btn primary" id="clip-copy" type="button">{copy}</button>
       </span>
     </div>
-    <p class="hint" id="clip-status"></p>
   </div>
 </div>"#,
             title = escape_html(&t("clip.title")),
             close = escape_html(&t("upload.close")),
             hint = escape_html(&t("clip.hint")),
+            hint_title = escape_html(&t("clip.hint_title")),
             key = escape_html(&t("upload.key")),
             key_hint = escape_html(&t("clip.key_hint")),
             clear = escape_html(&t("upload.clear")),
@@ -1307,7 +1311,10 @@ const UPLOAD_CSS: &str = r#"
   font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   word-break: break-all;
 }
-.clip-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+/* Two lines reserved: the status changes with every action, and a growing box
+   made the dialog jump under the finger. */
+.clip-status { min-height: 34px; margin: -4px 0 0; }
+.clip-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
 .clip-actions { display: flex; gap: 8px; }
 .up-progress-row { display: flex; align-items: center; gap: 8px; }
 .up-progress-row .progress { flex: 1 1 auto; }

@@ -188,5 +188,6 @@
   "clip.me": "这台 Mac",
   "clip.from": "来自 {peer} · {time}",
   "clip.key_hint": "和在 App 里「上传」那里看到的 key 是同一个。",
-  "ui.clipboard_off": "开始共享后可用"
+  "ui.clipboard_off": "开始共享后可用",
+  "clip.hint_title": "怎么用"
 }
