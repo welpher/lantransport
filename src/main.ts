@@ -251,6 +251,7 @@ function text() {
     clipboardPaste: t("ui.clipboard_paste"),
     clipboardCopy: t("ui.clipboard_copy"),
     clipboardEmpty: t("ui.clipboard_empty"),
+    clipboardOff: t("ui.clipboard_off"),
     clipboardFrom: t("ui.clipboard_from"),
     clipboardMe: t("ui.clipboard_me"),
     clipboardHelp: t("ui.clipboard_help"),
@@ -381,7 +382,7 @@ function renderClipboard(): void {
   const slot = snapshot?.clipboard ?? {};
   const running = snapshot?.running ?? false;
   elements.clipboardText.value = slot.text ?? "";
-  elements.clipboardText.placeholder = label.clipboardEmpty;
+  elements.clipboardText.placeholder = running ? label.clipboardEmpty : label.clipboardOff;
   if (slot.text) {
     const peer =
       slot.peer === "mac" || !slot.peer ? label.clipboardMe : slot.peer;

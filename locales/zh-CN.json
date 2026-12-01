@@ -187,5 +187,6 @@
   "clip.paste_hint": "按 ⌘V（Windows 是 Ctrl+V）粘贴。",
   "clip.me": "这台 Mac",
   "clip.from": "来自 {peer} · {time}",
-  "clip.key_hint": "和在 App 里「上传」那里看到的 key 是同一个。"
+  "clip.key_hint": "和在 App 里「上传」那里看到的 key 是同一个。",
+  "ui.clipboard_off": "开始共享后可用"
 }

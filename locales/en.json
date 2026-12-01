@@ -187,5 +187,6 @@
   "clip.paste_hint": "Press Cmd+V (Ctrl+V on Windows) to paste.",
   "clip.me": "this Mac",
   "clip.from": "From {peer} · {time}",
-  "clip.key_hint": "Use the same key as uploads; the app shows it under Uploads."
+  "clip.key_hint": "Use the same key as uploads; the app shows it under Uploads.",
+  "ui.clipboard_off": "Available while sharing"
 }
