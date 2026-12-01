@@ -5,6 +5,9 @@
 
 use tauri::AppHandle;
 
+/// Only the macOS About panel links to the repository; the other platforms get
+/// the release and issue links instead.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const REPO: &str = "https://github.com/welpher/lantransport";
 pub const RELEASES: &str = "https://github.com/welpher/lantransport/releases/latest";
 pub const ISSUES: &str = "https://github.com/welpher/lantransport/issues/new";
