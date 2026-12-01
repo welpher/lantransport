@@ -21,8 +21,8 @@ No account, no cloud, no relay: the files never leave your network.
 │                                                          │
 │    Sharing  /Users/me/Downloads                  ● Live  │
 │    ┌──────┐   Links                          [Copy]      │
-│    │ ▓▓▓▓ │   http://192.168.1.24:8123                   │
-│    │ ▓▓▓▓ │   http://192.168.1.31:8123                   │
+│    │ ▓▓▓▓ │   http://192.168.1.24:8787                   │
+│    │ ▓▓▓▓ │   http://192.168.1.31:8787                   │
 │    │ ▓▓▓▓ │   [Open in browser]                          │
 │    └──────┘                                              │
 │    Upload key  k7m3qp9x2f  [Copy key] [Upload link]      │
