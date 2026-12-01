@@ -168,3 +168,13 @@ per-folder links, upload history and a clipboard channel.
 ## License
 
 MIT © 2026 welpher
+
+### Why were some files in my folder skipped?
+
+Two things the browser does on its own, before anything reaches the app:
+
+- **Empty (0-byte) files are skipped** — the server refuses zero-length uploads,
+  so the page filters them out and says so in the result
+  (`2 empty files were skipped`).
+- **Symbolic links are not followed** — `webkitdirectory` and drag-and-drop do not
+  list them at all, so a folder that relies on symlinks uploads without them.
