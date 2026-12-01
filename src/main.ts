@@ -128,6 +128,7 @@ const elements = {
   tray: $<HTMLInputElement>("tray"),
   security: $("security"),
   sponsor: $<HTMLAnchorElement>("sponsor"),
+  project: $<HTMLAnchorElement>("project"),
   version: $("version"),
 };
 
@@ -978,6 +979,10 @@ elements.urls.addEventListener("click", (event) => {
 elements.sponsor.addEventListener("click", (event) => {
   event.preventDefault();
   void openUrl("https://github.com/welpher/lantransport/blob/main/SUPPORT.md");
+});
+elements.project.addEventListener("click", (event) => {
+  event.preventDefault();
+  void openUrl("https://github.com/welpher/lantransport");
 });
 elements.open.addEventListener("click", () => {
   const url = selectedUrlValue();

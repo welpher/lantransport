@@ -191,5 +191,13 @@
   "ui.clipboard_off": "Available while sharing",
   "clip.hint_title": "How it works",
   "error.clipboard_off": "Start sharing to use the clipboard.",
-  "clip.placeholder": "Press ⌘V (Ctrl+V) to paste, or type here"
+  "clip.placeholder": "Press ⌘V (Ctrl+V) to paste, or type here",
+  "menu.about": "About LanTransport",
+  "menu.latest": "Latest release…",
+  "menu.issues": "Report a problem…",
+  "menu.quit": "Quit LanTransport",
+  "menu.edit": "Edit",
+  "menu.window": "Window",
+  "tray.latest": "Latest release…",
+  "tray.issues": "Report a problem…"
 }

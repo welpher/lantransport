@@ -191,5 +191,13 @@
   "ui.clipboard_off": "开始共享后可用",
   "clip.hint_title": "怎么用",
   "error.clipboard_off": "开始共享后才能用剪贴板。",
-  "clip.placeholder": "按 ⌘V（Windows 是 Ctrl+V）粘贴，或直接输入"
+  "clip.placeholder": "按 ⌘V（Windows 是 Ctrl+V）粘贴，或直接输入",
+  "menu.about": "关于 LanTransport",
+  "menu.latest": "检查新版本…",
+  "menu.issues": "反馈问题…",
+  "menu.quit": "退出 LanTransport",
+  "menu.edit": "编辑",
+  "menu.window": "窗口",
+  "tray.latest": "检查新版本…",
+  "tray.issues": "反馈问题…"
 }

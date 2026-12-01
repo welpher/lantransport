@@ -558,6 +558,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 .muted { color: var(--muted); white-space: nowrap; }
 .footer-right { display: flex; align-items: center; justify-content: center; gap: 14px; align-self: center; }
 .footlink { color: var(--muted); text-decoration: none; cursor: pointer; }
+.foot-sep { color: var(--muted); opacity: .5; }
 .footlink:hover { color: var(--accent); }
 @media (max-width: 640px) {
   .app { padding: 20px 16px 22px; }
