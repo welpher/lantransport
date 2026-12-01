@@ -238,6 +238,7 @@ pub fn render(
       </div>
     </div>
     <textarea class="clip-text" id="clip-text" rows="4" readonly spellcheck="false"></textarea>
+    <textarea class="clip-sink" id="clip-sink" aria-hidden="true" tabindex="-1" spellcheck="false"></textarea>
     <p class="hint clip-status" id="clip-status"></p>
     <div class="clip-row">
       <span class="hint" id="clip-meta"></span>
@@ -1314,6 +1315,17 @@ const UPLOAD_CSS: &str = r#"
 /* Two lines reserved: the status changes with every action, and a growing box
    made the dialog jump under the finger. */
 .clip-status { min-height: 34px; margin: -4px 0 0; }
+/* Off-screen but editable: Safari will not paste into a readonly field, so the
+   paste event is captured here and the visible field stays read-only. */
+.clip-sink {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
 .clip-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
 .clip-actions { display: flex; gap: 8px; }
 .up-progress-row { display: flex; align-items: center; gap: 8px; }
@@ -1866,6 +1878,7 @@ const CLIP_JS: &str = r#"
   const copyBtn = document.getElementById('clip-copy');
   const keyRow = document.getElementById('clip-keyrow');
   const keyHint = document.getElementById('clip-key-hint');
+  const sink = document.getElementById('clip-sink');
   const keyInput = document.getElementById('clip-key');
   const keyClear = document.getElementById('clip-key-clear');
   const storeKey = 'lantransport-upload-key';
@@ -1976,14 +1989,18 @@ const CLIP_JS: &str = r#"
     }
     // Plain http has no Clipboard API, so take the next paste event instead.
     status.textContent = CLIP_MSG.pasteHint;
-    field.focus();
+    sink.value = '';
+    sink.focus();
   });
-  field.addEventListener('paste', event => {
+  const takePaste = event => {
     const data = event.clipboardData || window.clipboardData;
     const text = data ? data.getData('text') : '';
     event.preventDefault();
     if (text) setSlot(text);
-  });
+  };
+  sink.addEventListener('paste', takePaste);
+  // Desktop browsers deliver the paste to the visible field as well.
+  field.addEventListener('paste', takePaste);
 
   copyBtn.addEventListener('click', async () => {
     if (!value) return;
