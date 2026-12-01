@@ -73,7 +73,7 @@ No account, no cloud, no relay: the files never leave your network.
 ## Screenshots
 
 | Sharing | Clipboard |
-|---|---|---|
+|---|---|
 | ![Sharing](docs/screenshots/app-running.png) | ![Clipboard](docs/screenshots/app-clipboard.png) |
 
 | Activity | Settings |
