@@ -133,6 +133,15 @@ pub fn start_from_settings(app: &AppHandle) -> Result<Snapshot, String> {
     }
 }
 
+/// Opens a URL in the user's browser. The menu items use it because they have to
+/// work while the window is closed to the tray too.
+pub fn open_external(app: &AppHandle, url: &str) {
+    use tauri_plugin_opener::OpenerExt;
+    if let Err(error) = app.opener().open_url(url, None::<&str>) {
+        append_log(app, &format!("could not open {url}: {error}"));
+    }
+}
+
 /// Opens a folder in the system file manager and brings it to the front.
 /// `/usr/bin/open` alone can leave Finder behind while the app runs as an
 /// accessory (tray) app, so macOS names Finder explicitly.

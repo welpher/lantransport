@@ -71,6 +71,12 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         None::<&str>,
     )?;
     let logs_item = MenuItem::with_id(app, "logs", t("tray.logs"), true, None::<&str>)?;
+    // macOS has these in the application menu; the other platforms have no menu
+    // bar, so the tray is where they can live.
+    #[cfg(not(target_os = "macos"))]
+    let latest_item = MenuItem::with_id(app, "latest", t("tray.latest"), true, None::<&str>)?;
+    #[cfg(not(target_os = "macos"))]
+    let issues_item = MenuItem::with_id(app, "issues", t("tray.issues"), true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", t("tray.quit"), true, None::<&str>)?;
     let first_separator = PredefinedMenuItem::separator(app)?;
     let second_separator = PredefinedMenuItem::separator(app)?;
@@ -78,19 +84,22 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     // Quit, and the everyday items stay at the top.
     let third_separator = PredefinedMenuItem::separator(app)?;
 
-    Menu::with_items(
-        app,
-        &[
-            &show_item,
-            &copy_item,
-            &first_separator,
-            &toggle_item,
-            &second_separator,
-            &logs_item,
-            &third_separator,
-            &quit_item,
-        ],
-    )
+    let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
+        &show_item,
+        &copy_item,
+        &first_separator,
+        &toggle_item,
+        &second_separator,
+        &logs_item,
+    ];
+    #[cfg(not(target_os = "macos"))]
+    {
+        items.push(&latest_item);
+        items.push(&issues_item);
+    }
+    items.push(&third_separator);
+    items.push(&quit_item);
+    Menu::with_items(app, &items)
 }
 
 fn handle_menu(app: &AppHandle, id: &str) {
@@ -99,6 +108,8 @@ fn handle_menu(app: &AppHandle, id: &str) {
         "copy" => copy_link(app),
         "toggle" => toggle(app),
         "logs" => open_logs(app),
+        "latest" => commands::open_external(app, crate::menu::RELEASES),
+        "issues" => commands::open_external(app, crate::menu::ISSUES),
         "quit" => quit(app),
         _ => {}
     }

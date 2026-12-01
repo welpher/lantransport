@@ -1,4 +1,5 @@
 mod commands;
+mod menu;
 pub mod server;
 mod settings;
 mod state;
@@ -29,6 +30,7 @@ pub fn run() {
                 ),
             );
             tray::setup(&handle)?;
+            menu::setup(&handle)?;
             let auto_start = {
                 let state = handle.state::<AppState>();
                 let settings = state

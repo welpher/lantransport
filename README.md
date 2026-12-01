@@ -55,9 +55,13 @@ No account, no cloud, no relay: the files never leave your network.
 
 ## Screenshots
 
-| Sharing | Settings | Activity |
+| Sharing | Clipboard |
 |---|---|---|
-| ![Sharing](docs/screenshots/app-running.png) | ![Settings](docs/screenshots/app-settings.png) | ![Activity](docs/screenshots/app-activity.png) |
+| ![Sharing](docs/screenshots/app-running.png) | ![Clipboard](docs/screenshots/app-clipboard.png) |
+
+| Activity | Settings |
+|---|---|
+| ![Activity](docs/screenshots/app-activity.png) | ![Settings](docs/screenshots/app-settings.png) |
 
 | Phone | Desktop |
 |---|---|
