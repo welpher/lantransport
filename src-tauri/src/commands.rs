@@ -848,7 +848,7 @@ pub fn clipboard_paste(app: AppHandle) -> Result<Snapshot, String> {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let Some(server) = server.as_ref() else {
-            return Err("not_running".into());
+            return Err("clipboard_off".into());
         };
         server.clipboard_paste(&text);
     }
@@ -866,7 +866,7 @@ pub fn clipboard_copy(app: AppHandle) -> Result<Snapshot, String> {
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let Some(server) = server.as_ref() else {
-            return Err("not_running".into());
+            return Err("clipboard_off".into());
         };
         server.clipboard_take()
     };

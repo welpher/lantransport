@@ -189,5 +189,6 @@
   "clip.from": "From {peer} · {time}",
   "clip.key_hint": "Use the same key as uploads; the app shows it under Uploads.",
   "ui.clipboard_off": "Available while sharing",
-  "clip.hint_title": "How it works"
+  "clip.hint_title": "How it works",
+  "error.clipboard_off": "Start sharing to use the clipboard."
 }
