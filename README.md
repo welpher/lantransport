@@ -98,6 +98,16 @@ The manifest lives in [`packaging/winget`](packaging/winget) and the first pull
 request is in the review queue. Until it lands, install the `.exe` from the
 release below.
 
+### Scoop (Windows)
+
+```powershell
+scoop install https://raw.githubusercontent.com/welpher/lantransport/main/packaging/scoop/lantransport.json
+```
+
+Scoop installs the portable build, so there is no installer and no SmartScreen
+prompt. The manifest in [`packaging/scoop`](packaging/scoop) is rewritten from
+each release's assets, and `scoop update lantransport` picks up the next one.
+
 ### Arch Linux — PKGBUILD included, not in the AUR yet
 
 [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD) builds from the AppImage; it
@@ -108,7 +118,7 @@ has not been submitted to the AUR. Meanwhile use the AppImage or the `.deb`.
 | Platform | File |
 |---|---|
 | macOS | `.dmg` (universal) |
-| Windows | `.exe` (NSIS) or `.msi` |
+| Windows | `.exe` (NSIS), `.msi`, or the portable `.zip` |
 | Linux | `.AppImage`, `.deb`, `.rpm` |
 
 Builds are not code-signed yet, so macOS Gatekeeper and Windows SmartScreen will
