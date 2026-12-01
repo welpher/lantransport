@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const tag = process.argv[2] ?? process.env.RELEASE_TAG;
 if (!tag) {
@@ -27,6 +27,11 @@ const asset = (suffix) => {
 const dmg = asset("_universal.dmg");
 const exe = asset("_x64-setup.exe");
 const appimage = asset("_amd64.AppImage");
+// Releases before 0.4.1 have no portable build; the Scoop manifest is skipped
+// for those instead of failing the whole sync.
+const portable = release.assets.find((entry) =>
+  entry.name.endsWith("_x64-portable.zip"),
+);
 
 const replace = (path, pairs) => {
   let text = readFileSync(path, "utf8");
@@ -79,7 +84,44 @@ end
 `;
 writeFileSync("packaging/homebrew/lantransport.rb", cask);
 
+if (portable) {
+  mkdirSync("packaging/scoop", { recursive: true });
+  const sha256 = portable.digest.replace(/^sha256:/, "");
+  const manifest = {
+    $schema: "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
+    version,
+    description: "Share files across your local network from a small tray app",
+    homepage: `https://github.com/${repo}`,
+    license: "MIT",
+    architecture: {
+      "64bit": {
+        url: portable.browser_download_url,
+        hash: sha256,
+      },
+    },
+    bin: "lantransport.exe",
+    shortcuts: [["lantransport.exe", "LanTransport"]],
+    checkver: { github: `https://github.com/${repo}` },
+    autoupdate: {
+      architecture: {
+        "64bit": {
+          url: `https://github.com/${repo}/releases/download/v$version/LanTransport_$version_x64-portable.zip`,
+        },
+      },
+    },
+  };
+  writeFileSync(
+    "packaging/scoop/lantransport.json",
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+}
+
 console.log(`updated manifests for ${tag}`);
 console.log(`  dmg      ${dmg.name} ${dmg.sha256}`);
 console.log(`  exe      ${exe.name} ${exe.sha256}`);
 console.log(`  appimage ${appimage.name} ${appimage.sha256}`);
+console.log(
+  portable
+    ? `  portable ${portable.name} ${portable.digest.replace(/^sha256:/, "")}`
+    : "  portable (none in this release, scoop manifest not written)",
+);

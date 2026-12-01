@@ -119,6 +119,24 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+      # Scoop installs from an archive, not from an installer. The NSIS setup.exe
+      # cannot be unpacked reliably, so publish the plain executable as well.
+      - name: Package the portable zip for Scoop
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $version = "${{ env.RELEASE_TAG }}".TrimStart("v")
+          $zip = "LanTransport_${version}_x64-portable.zip"
+          New-Item -ItemType Directory -Force -Path portable | Out-Null
+          Copy-Item "src-tauri/target/release/lantransport.exe" "portable/lantransport.exe"
+          Compress-Archive -Path portable/* -DestinationPath $zip -Force
+          Get-Item $zip | Select-Object Name, Length
+      - name: Upload the portable zip
+        if: matrix.platform == 'windows-latest'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$RELEASE_TAG" LanTransport_*_x64-portable.zip --clobber --repo "$GITHUB_REPOSITORY"
 
   publish:
     needs: [release]
