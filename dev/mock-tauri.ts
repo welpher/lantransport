@@ -26,11 +26,13 @@ const snapshot = {
   urls: running ? ["http://127.0.0.1:8787", "http://192.168.1.24:8787"] : [],
   started_at_ms: null,
   last_error: null,
-  clipboard: {
-    text: "https://github.com/welpher/lantransport",
-    peer: "192.168.10.100",
-    at: Math.floor(Date.now() / 1000) - 90,
-  },
+  clipboard: running
+    ? {
+        text: "https://github.com/welpher/lantransport",
+        peer: "192.168.10.100",
+        at: Math.floor(Date.now() / 1000) - 90,
+      }
+    : {},
   recent: [
     { name: "temporal", bytes: 182000, peer: "192.168.10.100", dir: "/Users/me/Downloads/temporal", at: 1795690000, files: 13 },
     { name: "holiday.mp4", bytes: 1288490188, peer: "192.168.1.7", dir: "/Users/me/Downloads", at: 1795689000, files: 1 },
