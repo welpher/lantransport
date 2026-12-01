@@ -229,13 +229,6 @@ pub fn render(
     <div class="note" role="note">
       <strong class="note-title">{hint_title}</strong>
       <p>{hint}</p>
-      <p id="clip-key-hint" hidden>{key_hint}</p>
-    </div>
-    <div class="keyrow" id="clip-keyrow" hidden>
-      <div class="keyfield">
-        <input id="clip-key" type="password" placeholder="{key}" autocomplete="off" spellcheck="false">
-        <button class="clear-btn" id="clip-key-clear" type="button" aria-label="{clear}" title="{clear}" hidden>×</button>
-      </div>
     </div>
     <textarea class="clip-text" id="clip-text" rows="4" spellcheck="false" placeholder="{placeholder}"></textarea>
     <p class="hint clip-status" id="clip-status"></p>
@@ -253,9 +246,6 @@ pub fn render(
             hint = escape_html(&t("clip.hint")),
             hint_title = escape_html(&t("clip.hint_title")),
             placeholder = escape_html(&t("clip.placeholder")),
-            key = escape_html(&t("upload.key")),
-            key_hint = escape_html(&t("clip.key_hint")),
-            clear = escape_html(&t("upload.clear")),
             paste = escape_html(&t("clip.paste")),
             copy = escape_html(&t("clip.copy")),
         )
@@ -344,8 +334,8 @@ pub fn render(
     );
 
     let clip_strings = format!(
-        "const CLIP_MSG = {{ needKey: {}, empty: {}, pasted: {}, copied: {}, failed: {}, pasteHint: {}, me: {}, from: {} }};",
-        js_string(&t("clip.need_key")),
+        "const CLIP_MSG = {{ disabled: {}, empty: {}, pasted: {}, copied: {}, failed: {}, pasteHint: {}, me: {}, from: {} }};",
+        js_string(&t("clip.disabled")),
         js_string(&t("clip.empty")),
         js_string(&t("clip.pasted")),
         js_string(&t("clip.copied")),
@@ -1880,43 +1870,12 @@ const CLIP_JS: &str = r#"
   const status = document.getElementById('clip-status');
   const pasteBtn = document.getElementById('clip-paste');
   const copyBtn = document.getElementById('clip-copy');
-  const keyRow = document.getElementById('clip-keyrow');
-  const keyHint = document.getElementById('clip-key-hint');
-  const keyInput = document.getElementById('clip-key');
-  const keyClear = document.getElementById('clip-key-clear');
-  const storeKey = 'lantransport-upload-key';
   let timer = null;
   let value = '';
   let editing = false;
 
-  const key = () => { try { return localStorage.getItem(storeKey) || ''; } catch (e) { return ''; } };
-
-  function syncKey() {
-    const have = Boolean(key());
-    keyRow.hidden = have;
-    keyHint.hidden = have;
-    keyClear.hidden = !keyInput.value;
-  }
-  keyInput.addEventListener('input', () => {
-    try { localStorage.setItem(storeKey, keyInput.value.trim()); } catch (e) {}
-    syncKey();
-    if (key()) refresh();
-  });
-  keyClear.addEventListener('click', () => {
-    keyInput.value = '';
-    try { localStorage.removeItem(storeKey); } catch (e) {}
-    syncKey();
-    keyInput.focus();
-  });
-
   function call(path, init) {
-    const found = key();
-    if (!found) {
-      status.textContent = CLIP_MSG.needKey;
-      return Promise.reject(new Error('no key'));
-    }
     const options = init || {};
-    options.headers = Object.assign({}, options.headers, { 'X-Clipboard-Key': found });
     options.cache = 'no-store';
     return fetch(path, options);
   }
@@ -1940,7 +1899,13 @@ const CLIP_JS: &str = r#"
     if (modal.hidden) return;
     try {
       const response = await call('/clipboard/items');
-      if (response.ok) render(await response.json());
+      if (response.ok) {
+        render(await response.json());
+        return;
+      }
+      if (response.status === 403) {
+        status.textContent = CLIP_MSG.disabled;
+      }
     } catch (error) {
       // Closed or no key: the status line already says what to do.
     }
@@ -1966,8 +1931,6 @@ const CLIP_JS: &str = r#"
   openBtn.addEventListener('click', () => {
     modal.hidden = false;
     status.textContent = '';
-    keyInput.value = key();
-    syncKey();
     render({});
     refresh();
     if (timer) clearInterval(timer);

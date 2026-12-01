@@ -52,19 +52,9 @@ impl Settings {
             .map(|dir| dir.join("settings.json"))
     }
 
-    /// A key is needed by uploads and by the clipboard; the clipboard is on by
-    /// default, so a fresh install gets one without touching the settings.
-    fn ensure_key(&mut self) {
-        if self.allow_clipboard && self.upload_key.is_empty() {
-            self.upload_key = generate_key();
-        }
-    }
-
     pub fn load(app: &AppHandle) -> Self {
         let Some(path) = Self::file(app) else {
-            let mut settings = Self::default();
-            settings.ensure_key();
-            return settings;
+            return Self::default();
         };
         let mut settings: Self = fs::read_to_string(path)
             .ok()
@@ -76,7 +66,6 @@ impl Settings {
             settings.shares.push(root);
         }
         settings.root = None;
-        settings.ensure_key();
         settings.theme = normalize_theme(&settings.theme);
         if settings.locale != "auto" {
             settings.locale = crate::server::i18n::normalize(&settings.locale)
