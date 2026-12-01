@@ -237,8 +237,7 @@ pub fn render(
         <button class="clear-btn" id="clip-key-clear" type="button" aria-label="{clear}" title="{clear}" hidden>×</button>
       </div>
     </div>
-    <textarea class="clip-text" id="clip-text" rows="4" readonly spellcheck="false"></textarea>
-    <textarea class="clip-sink" id="clip-sink" aria-hidden="true" tabindex="-1" spellcheck="false"></textarea>
+    <textarea class="clip-text" id="clip-text" rows="4" spellcheck="false" placeholder="{placeholder}"></textarea>
     <p class="hint clip-status" id="clip-status"></p>
     <div class="clip-row">
       <span class="hint" id="clip-meta"></span>
@@ -253,6 +252,7 @@ pub fn render(
             close = escape_html(&t("upload.close")),
             hint = escape_html(&t("clip.hint")),
             hint_title = escape_html(&t("clip.hint_title")),
+            placeholder = escape_html(&t("clip.placeholder")),
             key = escape_html(&t("upload.key")),
             key_hint = escape_html(&t("clip.key_hint")),
             clear = escape_html(&t("upload.clear")),
@@ -1315,17 +1315,7 @@ const UPLOAD_CSS: &str = r#"
 /* Two lines reserved: the status changes with every action, and a growing box
    made the dialog jump under the finger. */
 .clip-status { min-height: 34px; margin: -4px 0 0; }
-/* Off-screen but editable: Safari will not paste into a readonly field, so the
-   paste event is captured here and the visible field stays read-only. */
-.clip-sink {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
+.clip-text:focus { border-color: var(--accent); }
 .clip-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
 .clip-actions { display: flex; gap: 8px; }
 .up-progress-row { display: flex; align-items: center; gap: 8px; }
@@ -1878,12 +1868,12 @@ const CLIP_JS: &str = r#"
   const copyBtn = document.getElementById('clip-copy');
   const keyRow = document.getElementById('clip-keyrow');
   const keyHint = document.getElementById('clip-key-hint');
-  const sink = document.getElementById('clip-sink');
   const keyInput = document.getElementById('clip-key');
   const keyClear = document.getElementById('clip-key-clear');
   const storeKey = 'lantransport-upload-key';
   let timer = null;
   let value = '';
+  let editing = false;
 
   const key = () => { try { return localStorage.getItem(storeKey) || ''; } catch (e) { return ''; } };
 
@@ -1919,7 +1909,9 @@ const CLIP_JS: &str = r#"
 
   function render(data) {
     value = data && typeof data.text === 'string' ? data.text : '';
-    field.value = value;
+    // The field belongs to the visitor while it has focus; a poll must not wipe
+    // what they are typing.
+    if (!editing) field.value = value;
     copyBtn.disabled = !value;
     if (data && data.at) {
       const when = new Date(data.at * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -1950,6 +1942,7 @@ const CLIP_JS: &str = r#"
         return;
       }
       status.textContent = CLIP_MSG.pasted;
+      editing = false;
       await refresh();
     } catch (error) {
       // call() already explained a missing key.
@@ -1968,6 +1961,7 @@ const CLIP_JS: &str = r#"
   });
   const closeModal = () => {
     modal.hidden = true;
+    editing = false;
     if (timer) clearInterval(timer);
     timer = null;
   };
@@ -1976,31 +1970,42 @@ const CLIP_JS: &str = r#"
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !modal.hidden) closeModal(); });
   document.addEventListener('visibilitychange', () => { if (!modal.hidden) refresh(); });
 
-  pasteBtn.addEventListener('click', async () => {
-    try {
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        const text = await navigator.clipboard.readText();
-        if (!text || !text.trim()) { status.textContent = CLIP_MSG.empty; return; }
-        await setSlot(text);
-        return;
-      }
-    } catch (error) {
-      // Permission denied or an insecure origin: fall back to a real paste.
-    }
-    // Plain http has no Clipboard API, so take the next paste event instead.
-    status.textContent = CLIP_MSG.pasteHint;
-    sink.value = '';
-    sink.focus();
-  });
-  const takePaste = event => {
+  // There is no way for a page on plain http to read the clipboard by itself —
+  // Chrome, Safari and iOS all refuse — so the box *is* the input: paste into it
+  // (or type), and it is published as soon as it changes.
+  field.addEventListener('focus', () => { editing = true; });
+  field.addEventListener('input', () => { editing = true; });
+  field.addEventListener('paste', event => {
     const data = event.clipboardData || window.clipboardData;
     const text = data ? data.getData('text') : '';
     event.preventDefault();
     if (text) setSlot(text);
-  };
-  sink.addEventListener('paste', takePaste);
-  // Desktop browsers deliver the paste to the visible field as well.
-  field.addEventListener('paste', takePaste);
+  });
+  field.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      const text = field.value.trim();
+      if (text) setSlot(text);
+    }
+  });
+  field.addEventListener('blur', () => {
+    if (!editing) return;
+    editing = false;
+    const text = field.value.trim();
+    if (text && text !== value) {
+      setSlot(text);
+      return;
+    }
+    field.value = value;
+  });
+
+  pasteBtn.addEventListener('click', () => {
+    // All the button can do is put the cursor in the box; the paste itself has
+    // to come from ⌘V, Ctrl+V or the long-press menu.
+    status.textContent = CLIP_MSG.pasteHint;
+    field.focus();
+    field.select();
+  });
 
   copyBtn.addEventListener('click', async () => {
     if (!value) return;
@@ -2015,10 +2020,10 @@ const CLIP_JS: &str = r#"
     }
     if (!copied) {
       // execCommand still works on plain http, where the Clipboard API is gone.
-      field.removeAttribute('readonly');
+      field.focus();
       field.select();
       try { copied = document.execCommand('copy'); } catch (error) { copied = false; }
-      field.setAttribute('readonly', 'readonly');
+      try { field.setSelectionRange(0, 0); } catch (error) {}
       field.blur();
     }
     if (!copied) { status.textContent = CLIP_MSG.failed; return; }
