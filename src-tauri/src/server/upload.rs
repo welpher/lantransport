@@ -273,9 +273,19 @@ pub fn handle<R: BufRead>(
             return (fail(411, locale, "upload.err.length"), false);
         };
         if length == 0 {
+            super::log_event(
+                ctx,
+                &format!("upload rejected peer={peer} name=\"{name}\" reason=empty"),
+            );
             return (fail(400, locale, "upload.err.empty"), false);
         }
         if length > config.max_bytes {
+            super::log_event(
+                ctx,
+                &format!(
+                    "upload rejected peer={peer} name=\"{name}\" reason=too_large bytes={length}"
+                ),
+            );
             return (fail(413, locale, "upload.err.too_large"), false);
         }
         Some(length)

@@ -199,5 +199,6 @@
   "menu.edit": "编辑",
   "menu.window": "窗口",
   "tray.latest": "检查新版本…",
-  "tray.issues": "反馈问题…"
+  "tray.issues": "反馈问题…",
+  "upload.skipped": "已跳过 {n} 个空文件"
 }
