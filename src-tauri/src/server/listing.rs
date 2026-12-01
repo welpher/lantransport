@@ -356,7 +356,7 @@ pub fn render(
     );
 
     let upload_strings = format!(
-        "const UP_MSG = {{ needKey: {}, failed: {}, done: {}, uploading: {}, retrying: {}, limit: {}, cancelling: {}, cancelled: {}, queued: {} }};\nconst UP_RETRIES = 3;",
+        "const UP_MSG = {{ needKey: {}, failed: {}, done: {}, uploading: {}, retrying: {}, limit: {}, cancelling: {}, cancelled: {}, queued: {}, skipped: {} }};\nconst UP_RETRIES = 3;",
         js_string(&t("upload.need_key")),
         js_string(&t("upload.failed")),
         js_string(&t("upload.done")),
@@ -366,6 +366,7 @@ pub fn render(
         js_string(&t("upload.cancelling")),
         js_string(&t("upload.cancelled")),
         js_string(&t("upload.queued")),
+        js_string(&t("upload.skipped")),
     );
 
     let lang_options: String = i18n::LANGUAGES
@@ -1673,7 +1674,11 @@ const UPLOAD_JS: &str = r#"
         if (xhr.status >= 200 && xhr.status < 300) return resolve();
         let message = '';
         try { message = JSON.parse(xhr.responseText).message || ''; } catch (e) {}
-        reject(new Error(message || ('HTTP ' + xhr.status)));
+        const error = new Error(message || ('HTTP ' + xhr.status));
+        // 4xx means the request itself was refused; sending it again changes
+        // nothing and used to leave the dialog retrying for minutes.
+        error.fatal = xhr.status >= 400 && xhr.status < 500;
+        reject(error);
       };
       xhr.onerror = () => { done(); reject(new Error('network')); };
       xhr.onabort = () => { done(); reject(new Error('cancelled')); };
@@ -1693,7 +1698,13 @@ const UPLOAD_JS: &str = r#"
     if (!items.length && !folders.length) return;
     const key = keyInput.value.trim();
     if (!key) { status.textContent = UP_MSG.needKey; keyInput.focus(); return; }
-    jobs.push({ items, folders, truncated });
+    const empty = items.filter(item => item.file.size === 0).length;
+    if (empty) items = items.filter(item => item.file.size > 0);
+    if (!items.length && !folders.length) {
+      status.textContent = UP_MSG.skipped.replace('{n}', String(empty));
+      return;
+    }
+    jobs.push({ items, folders, truncated, empty });
     queued += items.length;
     if (uploading) {
       status.textContent = UP_MSG.queued.replace('{n}', String(queued));
@@ -1717,6 +1728,7 @@ const UPLOAD_JS: &str = r#"
     let failed = 0;
     let lastError = '';
     let truncated = false;
+    let skipped = 0;
     let done = 0;
     while (jobs.length && !cancelled) {
       const job = jobs.shift();
@@ -1748,6 +1760,7 @@ const UPLOAD_JS: &str = r#"
       };
       const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       if (batch) await startBatch(batch, label, items.length, total, key);
+      skipped += job.empty || 0;
       cancelBtn.hidden = false;
       let next = 0;
       const worker = async () => {
@@ -1769,10 +1782,10 @@ const UPLOAD_JS: &str = r#"
               break;
             } catch (error) {
               if (cancelled) return;
-              // The next attempt asks how much arrived and continues from there,
-              // so a flaky Wi-Fi blip usually repairs itself.
-              attempt++;
-              if (attempt <= UP_RETRIES) {
+              // A refused request (empty file, too large, wrong key) will be
+              // refused again; only network trouble is worth another go.
+              if (!error.fatal) attempt++;
+              if (!error.fatal && attempt <= UP_RETRIES) {
                 status.textContent = UP_MSG.retrying
                   .replace('{n}', String(attempt))
                   .replace('{total}', String(UP_RETRIES));
@@ -1824,6 +1837,7 @@ const UPLOAD_JS: &str = r#"
     progress.classList.add('done');
     status.classList.add('done');
     status.textContent = '\u2713 ' + UP_MSG.done
+      + (skipped ? ' ' + UP_MSG.skipped.replace('{n}', String(skipped)) : '')
       + (truncated ? ' ' + UP_MSG.limit.replace('{n}', String(MAX_ITEMS)) : '');
     setTimeout(() => {
       progress.classList.remove('done');

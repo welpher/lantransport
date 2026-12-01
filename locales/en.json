@@ -199,5 +199,6 @@
   "menu.edit": "Edit",
   "menu.window": "Window",
   "tray.latest": "Latest release…",
-  "tray.issues": "Report a problem…"
+  "tray.issues": "Report a problem…",
+  "upload.skipped": "{n} empty files were skipped"
 }
