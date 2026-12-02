@@ -94,7 +94,8 @@ use super::i18n;
 use super::{ServerContext, log_event};
 
 /// The clipboard is open to whoever can see the page, like browsing is; the
-/// toggle (and the browsing password, checked before this runs) are the gate.
+/// toggle and the browsing password (checked before every clipboard route,
+/// reads and writes alike) are the gate.
 fn enabled(ctx: &ServerContext) -> Result<(), &'static str> {
     let config = ctx
         .clipboard

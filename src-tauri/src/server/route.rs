@@ -69,21 +69,8 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
             .header("Cache-Control", "public, max-age=86400");
     }
 
-    {
-        let auth = ctx.auth.read().unwrap_or_else(|error| error.into_inner());
-        if auth.required() {
-            if let Some(seconds) = ctx.limiter.blocked_for(peer) {
-                return simple(429, locale).header("Retry-After", seconds.to_string());
-            }
-            if !auth.check(request.header("authorization")) {
-                ctx.limiter.note_failure(peer);
-                return Response::html(401, login_page(locale)).header(
-                    "WWW-Authenticate",
-                    "Basic realm=\"LanTransport\", charset=\"UTF-8\"",
-                );
-            }
-            ctx.limiter.note_success(peer);
-        }
+    if let Some(denied) = password_gate(request, ctx, peer) {
+        return denied;
     }
 
     if decoded == "/clipboard/items" {
@@ -433,6 +420,29 @@ fn simple(status: u16, locale: &str) -> Response {
         message = escape_html(&message)
     );
     Response::html(status, page)
+}
+
+/// The browsing-password gate, shared by `handle` and the clipboard POSTs
+/// (which are answered before `route::handle`). `None` means the request may
+/// proceed; `Some(response)` is the rejection and must be sent as-is.
+pub fn password_gate(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Option<Response> {
+    let locale = i18n::from_request(request);
+    let auth = ctx.auth.read().unwrap_or_else(|error| error.into_inner());
+    if !auth.required() {
+        return None;
+    }
+    if let Some(seconds) = ctx.limiter.blocked_for(peer) {
+        return Some(simple(429, locale).header("Retry-After", seconds.to_string()));
+    }
+    if !auth.check(request.header("authorization")) {
+        ctx.limiter.note_failure(peer);
+        return Some(Response::html(401, login_page(locale)).header(
+            "WWW-Authenticate",
+            "Basic realm=\"LanTransport\", charset=\"UTF-8\"",
+        ));
+    }
+    ctx.limiter.note_success(peer);
+    None
 }
 
 fn login_page(locale: &str) -> String {
