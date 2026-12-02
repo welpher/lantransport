@@ -299,6 +299,9 @@ pub fn render(
       <div class="up-status hint" id="up-status"></div>
       <div class="up-progress-row" id="up-progress-row" hidden>
         <div class="progress" id="up-progress"><div class="progress-bar" id="up-bar"></div></div>
+        <button class="icon-btn" id="up-pause" type="button" aria-label="{pause}" title="{pause}" hidden>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12"/><path d="M15 6v12"/></svg>
+        </button>
         <button class="icon-btn up-stop" id="up-cancel" type="button" aria-label="{cancel}" title="{cancel}">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10"/><path d="M17 7 7 17"/></svg>
         </button>
@@ -320,6 +323,7 @@ pub fn render(
             key_drop_hint = escape_html(&t("upload.key_drop_hint")),
             retry = escape_html(&t("upload.retry")),
             cancel = escape_html(&t("upload.cancel")),
+            pause = escape_html(&t("upload.pause")),
             clear = escape_html(&t("upload.clear")),
             dropping = escape_html(&t("upload.dropping")),
         )
@@ -346,7 +350,7 @@ pub fn render(
     );
 
     let upload_strings = format!(
-        "const UP_MSG = {{ needKey: {}, failed: {}, done: {}, uploading: {}, retrying: {}, limit: {}, cancelling: {}, cancelled: {}, queued: {}, skipped: {} }};\nconst UP_RETRIES = 3;",
+        "const UP_MSG = {{ needKey: {}, failed: {}, done: {}, uploading: {}, retrying: {}, limit: {}, cancelling: {}, cancelled: {}, queued: {}, skipped: {}, paused: {}, pause: {}, resume: {} }};\nconst UP_RETRIES = 3;",
         js_string(&t("upload.need_key")),
         js_string(&t("upload.failed")),
         js_string(&t("upload.done")),
@@ -357,6 +361,9 @@ pub fn render(
         js_string(&t("upload.cancelled")),
         js_string(&t("upload.queued")),
         js_string(&t("upload.skipped")),
+        js_string(&t("upload.paused")),
+        js_string(&t("upload.pause")),
+        js_string(&t("upload.resume")),
     );
 
     let lang_options: String = i18n::LANGUAGES
@@ -1344,10 +1351,14 @@ const UPLOAD_JS: &str = r#"
   const keyInput = document.getElementById('up-key');
   const status = document.getElementById('up-status');
   const retryBtn = document.getElementById('up-retry');
+  const pauseBtn = document.getElementById('up-pause');
   const cancelBtn = document.getElementById('up-cancel');
   let retryItems = [];
   const active = new Set();
   let cancelled = false;
+  let paused = false;
+  const PAUSE_GLYPH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12"/><path d="M15 6v12"/></svg>';
+  const PLAY_GLYPH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   let uploading = false;
   const progress = document.getElementById('up-progress');
   const progressRow = document.getElementById('up-progress-row');
@@ -1388,6 +1399,7 @@ const UPLOAD_JS: &str = r#"
     retryItems = [];
     cancelled = false;
     cancelBtn.hidden = true;
+    pauseBtn.hidden = true;
   };
 
   const openModal = () => {
@@ -1397,7 +1409,9 @@ const UPLOAD_JS: &str = r#"
     if (running) {
       cancelled = false;
       cancelBtn.hidden = false;
+      pauseBtn.hidden = false;
       progressRow.hidden = false;
+      if (paused) status.textContent = pausedStatus();
     }
     // The dialog has its own drop zone; dismiss the page-wide banner if a drag
     // opened it a moment earlier.
@@ -1684,6 +1698,9 @@ const UPLOAD_JS: &str = r#"
   const jobs = [];
   let queued = 0;
 
+  const pausedStatus = () =>
+    UP_MSG.paused + (queued > 0 ? ' · ' + UP_MSG.queued.replace('{n}', String(queued)) : '');
+
   async function upload(items, dirs, truncated) {
     items = items || [];
     const folders = (dirs || []).filter(dir => !items.some(item => item.path.startsWith(dir + '/')));
@@ -1699,20 +1716,24 @@ const UPLOAD_JS: &str = r#"
     jobs.push({ items, folders, truncated, empty });
     queued += items.length;
     if (uploading) {
-      status.textContent = UP_MSG.queued.replace('{n}', String(queued));
+      status.textContent = paused ? pausedStatus() : UP_MSG.queued.replace('{n}', String(queued));
       return;
     }
     retryItems = [];
     retryBtn.hidden = true;
     cancelled = false;
+    paused = false;
     uploading = true;
     setBusy(true);
     try {
       await runJobs(key);
     } finally {
-      uploading = false;
-      queued = 0;
-      cancelBtn.hidden = true;
+      if (!paused) {
+        uploading = false;
+        queued = 0;
+        cancelBtn.hidden = true;
+        pauseBtn.hidden = true;
+      }
     }
   }
 
@@ -1723,23 +1744,27 @@ const UPLOAD_JS: &str = r#"
     let skipped = 0;
     let done = 0;
     while (jobs.length && !cancelled) {
+      if (paused) return;
       const job = jobs.shift();
-      queued -= job.items.length;
-      done += job.items.length;
       const items = job.items;
-      const total = items.reduce((sum, item) => sum + item.file.size, 0);
-      const batch = items.length > 1 ? newBatch() : '';
-      const label = batch ? batchLabel(items) : '';
+      const total = job.total ?? items.reduce((sum, item) => sum + item.file.size, 0);
+      const batch = job.batch ?? (items.length > 1 ? newBatch() : '');
+      const label = job.label !== undefined ? job.label : (batch ? batchLabel(items) : '');
+      queued = Math.max(0, queued - items.filter(item => !item.done).length);
+      done += items.length;
       // Small files are latency-bound (one request each), so a few of them go at
       // once; a handful of big files share the link anyway and stay serial.
       const workers =
-        items.length > 1 && total / items.length <= 8 * 1024 * 1024 ? 3 : 1;
-      const inFlight = new Array(items.length).fill(0);
-      let finished = 0;
-      let finishedBytes = 0;
-      const startedAt = performance.now();
+        job.workers ??
+        (items.length > 1 && total / items.length <= 8 * 1024 * 1024 ? 3 : 1);
+      const startedAt = job.startedAt ?? performance.now();
+      const inFlight = new Map();
+      let finished = items.filter(item => item.done).length;
+      let finishedBytes = items
+        .filter(item => item.done)
+        .reduce((sum, item) => sum + item.file.size, 0);
       const report = () => {
-        const current = finishedBytes + inFlight.reduce((sum, value) => sum + value, 0);
+        const current = finishedBytes + Array.from(inFlight.values()).reduce((sum, value) => sum + value, 0);
         const percent = total > 0 ? Math.min(100, Math.round(current / total * 100)) : 100;
         const elapsed = Math.max(0.2, (performance.now() - startedAt) / 1000);
         const speed = current / elapsed;
@@ -1751,28 +1776,36 @@ const UPLOAD_JS: &str = r#"
         bar.style.width = percent + '%';
       };
       const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-      if (batch) await startBatch(batch, label, items.length, total, key);
+      // A paused job resumes with its own batch: the app must not see a second
+      // "start" for the same drop.
+      if (batch && !job.started) await startBatch(batch, label, items.length, total, key);
       skipped += job.empty || 0;
       cancelBtn.hidden = false;
-      let next = 0;
+      pauseBtn.hidden = false;
+      const pending = items.filter(item => !item.done);
       const worker = async () => {
-        while (!cancelled) {
-          const index = next++;
-          if (index >= items.length) return;
-          const item = items[index];
+        while (!cancelled && !paused) {
+          const item = pending.shift();
+          if (!item) return;
           let attempt = 0;
           while (true) {
             try {
               await send(item, key, loaded => {
-                inFlight[index] = loaded;
+                inFlight.set(item, loaded);
                 report();
               }, batch);
-              inFlight[index] = 0;
+              inFlight.delete(item);
+              item.done = true;
               finishedBytes += item.file.size;
               finished++;
               report();
               break;
             } catch (error) {
+              if (paused) {
+                inFlight.delete(item);
+                pending.unshift(item);
+                return;
+              }
               if (cancelled) return;
               // A refused request (empty file, too large, wrong key) will be
               // refused again; only network trouble is worth another go.
@@ -1788,7 +1821,7 @@ const UPLOAD_JS: &str = r#"
               failed++;
               lastError = error.message || UP_MSG.failed;
               retryItems.push(item);
-              inFlight[index] = 0;
+              inFlight.delete(item);
               report();
               status.textContent = item.path + ' · ' + lastError;
               break;
@@ -1799,11 +1832,33 @@ const UPLOAD_JS: &str = r#"
       await Promise.all(
         Array.from({ length: Math.min(workers, items.length) }, () => worker()),
       );
+      if (paused) {
+        // Keep the same job (and its batch) for the resume button; files that
+        // already finished are skipped through their done flag.
+        jobs.unshift({
+          items,
+          folders: job.folders,
+          truncated: job.truncated,
+          empty: job.empty,
+          batch,
+          label,
+          total,
+          workers,
+          startedAt,
+          started: true,
+        });
+        queued = jobs.reduce(
+          (sum, queuedJob) => sum + queuedJob.items.filter(item => !item.done).length,
+          0,
+        );
+        return;
+      }
       if (!cancelled) for (const dir of job.folders) await makeFolder(dir, key);
       if (batch) await endBatch(batch, label, key);
       truncated = truncated || job.truncated;
     }
     cancelBtn.hidden = true;
+    pauseBtn.hidden = true;
     if (cancelled) {
       jobs.length = 0;
       progressRow.hidden = true;
@@ -1844,13 +1899,56 @@ const UPLOAD_JS: &str = r#"
     setTimeout(() => { closeModal(); }, 1300);
   }
 
+  async function resumeRun() {
+    const key = keyInput.value.trim();
+    if (!key) return;
+    setBusy(true);
+    try {
+      await runJobs(key);
+    } finally {
+      if (!paused) {
+        uploading = false;
+        queued = 0;
+        cancelBtn.hidden = true;
+        pauseBtn.hidden = true;
+      }
+    }
+  }
+
   cancelBtn.addEventListener('click', () => {
     // The last file may have finished between the click and this handler.
     if (!uploading) return;
     cancelled = true;
     cancelBtn.hidden = true;
+    pauseBtn.hidden = true;
     status.textContent = UP_MSG.cancelling;
     for (const xhr of Array.from(active)) xhr.abort();
+    // Paused means runJobs is not on the stack; unwind it so the queue and the
+    // progress row reset exactly like a cancel during an upload.
+    if (paused) {
+      paused = false;
+      void resumeRun();
+    }
+  });
+
+  pauseBtn.addEventListener('click', () => {
+    if (!uploading) return;
+    if (!paused) {
+      paused = true;
+      pauseBtn.setAttribute('aria-label', UP_MSG.resume);
+      pauseBtn.title = UP_MSG.resume;
+      pauseBtn.innerHTML = PLAY_GLYPH;
+      status.textContent = pausedStatus();
+      // Abort what is in flight; the files keep their .part and resume later.
+      for (const xhr of Array.from(active)) xhr.abort();
+      return;
+    }
+    paused = false;
+    pauseBtn.setAttribute('aria-label', UP_MSG.pause);
+    pauseBtn.title = UP_MSG.pause;
+    pauseBtn.innerHTML = PAUSE_GLYPH;
+    status.textContent = UP_MSG.uploading;
+    void resumeRun();
   });
 
   retryBtn.addEventListener('click', () => {
