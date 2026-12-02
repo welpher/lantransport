@@ -28,6 +28,8 @@ interface RecentUpload {
   dir: string;
   at: number;
   files: number;
+  /** Older records predate downloads and carry no kind. */
+  kind?: "upload" | "download";
 }
 
 interface Snapshot {
@@ -263,6 +265,8 @@ function text() {
     activityHint: t("ui.recent_hint"),
     recentEmpty: t("ui.recent_empty"),
     recentFiles: t("ui.recent_files"),
+    recentReceived: t("ui.recent_received"),
+    recentDownloaded: t("ui.recent_downloaded"),
     groupConnection: t("ui.group_connection"),
     groupUploads: t("ui.group_uploads"),
     groupBehavior: t("ui.group_behavior"),
@@ -318,6 +322,10 @@ function humanSize(bytes: number): string {
 
 const FOLDER_GLYPH = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.4l2 2h7.6A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-10z"/></svg>';
 const FILE_GLYPH = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+// Direction lives in an icon so the row stays quiet: an arrow into the tray
+// for a file that arrived, out of it for one a visitor downloaded.
+const RECEIVED_GLYPH = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+const DOWNLOADED_GLYPH = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V9"/><path d="m7 14 5-5 5 5"/><path d="M5 4h14"/></svg>';
 
 function renderRecent(): void {
   const label = text();
@@ -359,6 +367,17 @@ function renderRecent(): void {
     meta.textContent = parts.join(" · ");
     meta.title = meta.textContent;
 
+    const direction = document.createElement("span");
+    direction.className = "recent-dir";
+    direction.setAttribute("role", "img");
+    direction.setAttribute(
+      "aria-label",
+      item.kind === "download" ? label.recentDownloaded : label.recentReceived,
+    );
+    direction.title = direction.getAttribute("aria-label") ?? "";
+    direction.innerHTML =
+      item.kind === "download" ? DOWNLOADED_GLYPH : RECEIVED_GLYPH;
+
     const reveal = document.createElement("button");
     reveal.className = "icon-btn";
     reveal.textContent = "↗";
@@ -366,7 +385,7 @@ function renderRecent(): void {
     reveal.setAttribute("aria-label", label.reveal);
     reveal.addEventListener("click", () => void openFolder(item.dir));
 
-    row.append(icon, name, meta, reveal);
+    row.append(icon, name, direction, meta, reveal);
     return row;
   });
   if (!rows.length) {

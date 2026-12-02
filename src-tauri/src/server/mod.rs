@@ -45,6 +45,16 @@ pub struct UploadNotice {
 
 pub type UploadHook = Arc<dyn Fn(UploadNotice) + Send + Sync>;
 
+/// A file that a visitor has started downloading.
+pub struct DownloadNotice {
+    pub name: String,
+    pub bytes: u64,
+    pub peer: std::net::IpAddr,
+    pub dir: PathBuf,
+}
+
+pub type DownloadHook = Arc<dyn Fn(DownloadNotice) + Send + Sync>;
+
 /// The shared slot changed, so the window has something new to show.
 pub struct ClipboardNotice {
     pub peer: std::net::IpAddr,
@@ -77,6 +87,7 @@ pub type BatchHook = Arc<dyn Fn(UploadBatch) + Send + Sync>;
 pub struct Hooks {
     pub on_urls_changed: Option<Arc<dyn Fn() + Send + Sync>>,
     pub on_upload: Option<UploadHook>,
+    pub on_download: Option<DownloadHook>,
     pub on_batch_end: Option<BatchHook>,
     pub on_clipboard: Option<ClipboardHook>,
 }
@@ -92,6 +103,7 @@ pub struct ServerContext {
     pub clipboard_store: Mutex<clipboard::Store>,
     pub clipboard_limiter: auth::AuthLimiter,
     pub on_upload: Option<UploadHook>,
+    pub on_download: Option<DownloadHook>,
     pub on_batch_end: Option<BatchHook>,
     pub on_clipboard: Option<ClipboardHook>,
 }
@@ -236,6 +248,7 @@ impl ServerHandle {
         let Hooks {
             on_urls_changed,
             on_upload,
+            on_download,
             on_batch_end,
             on_clipboard,
         } = hooks.unwrap_or_default();
@@ -250,6 +263,7 @@ impl ServerHandle {
             clipboard_store: Mutex::new(clipboard::Store::default()),
             clipboard_limiter: auth::AuthLimiter::default(),
             on_upload,
+            on_download,
             on_batch_end,
             on_clipboard,
         });
