@@ -21,3 +21,14 @@ touching `locales/`.
   which regenerates the tray icons, the app icon and the PWA icons from that one
   file — nothing else should contain the shape.
 - Security reports go to [SECURITY.md](SECURITY.md), never a public issue.
+
+### Disk
+
+A Rust build of this app is large, and it grows quietly. Two things keep it in check:
+
+- `[lib] crate-type` is `["rlib"]`. Desktop builds do not need the `staticlib` /
+  `cdylib` outputs the Tauri template generates for iOS and Android, and the static
+  library alone was ~170 MB per release build.
+- `pnpm clean` (which is `cargo clean`) after a release build or a long day of test
+  runs. Every `pnpm tauri build` leaves a few hundred MB behind in
+  `src-tauri/target`; here that reached 19 GB in a week of releases and test runs.
