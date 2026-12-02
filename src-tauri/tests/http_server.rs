@@ -541,6 +541,52 @@ fn the_clipboard_is_behind_the_browsing_password() {
         "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nAuthorization: Basic c2hhcmU6c2VjcmV0LXBhc3M=\r\nConnection: close\r\n\r\n",
     );
     assert_eq!(with.status, 200);
+
+    // Writes are behind the same password: no unauthenticated paste…
+    let denied_paste = send(
+        server.port,
+        "POST /clipboard HTTP/1.1\r\nHost: test\r\nContent-Length: 21\r\nConnection: close\r\n\r\nhttps://example.com/x",
+    );
+    assert_eq!(denied_paste.status, 401, "a write needs the password");
+    assert!(
+        denied_paste.header("www-authenticate").is_some(),
+        "the browser must be told how to authenticate"
+    );
+    let after_denied = send(
+        server.port,
+        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nAuthorization: Basic c2hhcmU6c2VjcmV0LXBhc3M=\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(
+        after_denied.text(),
+        "{}",
+        "a rejected paste must not change the slot"
+    );
+
+    // The authenticated write works, and clear is gated the same way.
+    let allowed_paste = send(
+        server.port,
+        "POST /clipboard HTTP/1.1\r\nHost: test\r\nAuthorization: Basic c2hhcmU6c2VjcmV0LXBhc3M=\r\nContent-Length: 21\r\nConnection: close\r\n\r\nhttps://example.com/x",
+    );
+    assert_eq!(allowed_paste.status, 201);
+    let denied_clear = send(
+        server.port,
+        "POST /clipboard/clear HTTP/1.1\r\nHost: test\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(denied_clear.status, 401, "a clear needs the password");
+    let still_filled = send(
+        server.port,
+        "GET /clipboard/items HTTP/1.1\r\nHost: test\r\nAuthorization: Basic c2hhcmU6c2VjcmV0LXBhc3M=\r\nConnection: close\r\n\r\n",
+    );
+    assert!(
+        still_filled.text().contains("https://example.com/x"),
+        "a rejected clear must not empty the slot: {}",
+        still_filled.text()
+    );
+    let allowed_clear = send(
+        server.port,
+        "POST /clipboard/clear HTTP/1.1\r\nHost: test\r\nAuthorization: Basic c2hhcmU6c2VjcmV0LXBhc3M=\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(allowed_clear.status, 204);
 }
 
 #[test]

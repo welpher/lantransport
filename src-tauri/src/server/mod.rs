@@ -510,6 +510,13 @@ fn handle_connection(mut stream: TcpStream, context: Arc<ServerContext>) {
                 if request.method == Method::Post {
                     let path = http::split_target(&request.target).0;
                     if path == "/clipboard" || path == "/clipboard/clear" {
+                        // These are answered before `route::handle`, so the
+                        // browsing-password gate has to run here too.
+                        if let Some(mut denied) = route::password_gate(&request, &context, peer) {
+                            let _ = http::write_response(&mut stream, false, false, &mut denied);
+                            close_with_unread_body(&mut reader, &stream);
+                            break;
+                        }
                         let (mut response, body_read) = if path == "/clipboard" {
                             clipboard::post(&mut reader, &request, &context, peer)
                         } else {
