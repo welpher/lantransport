@@ -365,6 +365,7 @@ fn start_server(
                     peer: notice.peer.to_string(),
                     dir: notice.dir.to_string_lossy().into_owned(),
                     at: now,
+                    kind: crate::state::ActivityKind::Upload,
                     files: 1,
                     batch: None,
                 });
@@ -452,6 +453,7 @@ fn start_server(
                         peer: notice.peer.to_string(),
                         dir: notice.dir.to_string_lossy().into_owned(),
                         at: now,
+                        kind: crate::state::ActivityKind::Upload,
                         files: if folder { files } else { 1 },
                         batch: folder.then(|| id.clone()),
                     });
@@ -512,6 +514,38 @@ fn start_server(
             };
             show_notification(&upload_app, body);
         }
+    });
+
+    let download_app = app.clone();
+    let on_download: crate::server::DownloadHook = Arc::new(move |notice| {
+        let state = download_app.state::<AppState>();
+        {
+            let mut recent = state
+                .recent
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            recent.push_front(crate::state::RecentUpload {
+                name: notice.name.clone(),
+                bytes: notice.bytes,
+                peer: notice.peer.to_string(),
+                dir: notice.dir.to_string_lossy().into_owned(),
+                at: unix_now(),
+                kind: crate::state::ActivityKind::Download,
+                files: 1,
+                batch: None,
+            });
+            while recent.len() > crate::state::RECENT_LIMIT {
+                recent.pop_back();
+            }
+            persist_recent(&download_app, &recent);
+        }
+        // Downloads are quiet: the list gets the row, the system does not pop
+        // a notification for every file someone saves.
+        notify_uploads(&download_app);
+        append_log(
+            &download_app,
+            &format!("downloaded {} by {}", notice.name, notice.peer),
+        );
     });
 
     let clipboard_app = app.clone();
@@ -606,6 +640,7 @@ fn start_server(
         Some(crate::server::Hooks {
             on_urls_changed: Some(on_urls_changed),
             on_upload: Some(on_upload),
+            on_download: Some(on_download),
             on_batch_end: Some(on_batch_end),
             on_clipboard: Some(on_clipboard),
         }),

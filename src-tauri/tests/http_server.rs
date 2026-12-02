@@ -590,6 +590,83 @@ fn the_clipboard_is_behind_the_browsing_password() {
 }
 
 #[test]
+fn a_started_download_is_reported_once() {
+    use std::sync::{Arc, Mutex};
+    type Seen = Arc<Mutex<Vec<(String, u64)>>>;
+
+    let root = temp_root("download-activity");
+    std::fs::write(root.join("note.txt"), b"hello world").expect("fixture");
+    let seen: Seen = Arc::new(Mutex::new(Vec::new()));
+    let hook_seen = Arc::clone(&seen);
+    let server = ServerHandle::start(
+        std::slice::from_ref(&root),
+        0,
+        false,
+        None,
+        UploadConfig::default(),
+        None,
+        Some(lantransport_lib::server::Hooks {
+            on_download: Some(Arc::new(move |notice| {
+                hook_seen
+                    .lock()
+                    .unwrap()
+                    .push((notice.name.clone(), notice.bytes));
+            })),
+            ..Default::default()
+        }),
+    )
+    .expect("server starts");
+
+    let get = |extra: &str| {
+        send(
+            server.port,
+            &format!("GET /note.txt{extra} HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n"),
+        )
+    };
+    assert_eq!(get("").status, 200);
+    assert!(
+        seen.lock().unwrap().is_empty(),
+        "a preview is not a download"
+    );
+
+    assert_eq!(get("?download=1").status, 200);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    assert_eq!(
+        seen.lock().unwrap()[0],
+        ("note.txt".to_string(), 11),
+        "the row names the file and its size"
+    );
+
+    // A continuation is the same download, not a new one.
+    let tail = send(
+        server.port,
+        "GET /note.txt?download=1 HTTP/1.1\r\nHost: test\r\nRange: bytes=6-\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(tail.status, 206);
+    assert_eq!(
+        seen.lock().unwrap().len(),
+        1,
+        "a resumed tail is not a new row"
+    );
+
+    // A client that starts over from byte zero is a new download.
+    let again = send(
+        server.port,
+        "GET /note.txt?download=1 HTTP/1.1\r\nHost: test\r\nRange: bytes=0-4\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(again.status, 206);
+    assert_eq!(seen.lock().unwrap().len(), 2);
+
+    // HEAD never counts.
+    let head = send(
+        server.port,
+        "HEAD /note.txt?download=1 HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(head.status, 200);
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[test]
 fn stopping_during_an_upload_does_not_wait_for_it() {
     let (_, mut server) = upload_server("stop-during-upload");
     let port = server.port;
@@ -641,6 +718,7 @@ fn a_batch_is_one_notice_per_file_and_one_end() {
                 on_upload: Some(Arc::new(move |notice| {
                     seen_hook.lock().unwrap().push((notice.name, notice.batch));
                 })),
+                on_download: None,
                 on_clipboard: None,
                 on_batch_end: Some(Arc::new(move |event| {
                     if event.done {
@@ -1288,6 +1366,7 @@ fn reports_finished_uploads_to_the_desktop() {
         Some(lantransport_lib::server::Hooks {
             on_urls_changed: None,
             on_upload: Some(hook),
+            on_download: None,
             on_batch_end: None,
             on_clipboard: None,
         }),

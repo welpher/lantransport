@@ -144,13 +144,31 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
     if !metadata.is_file() {
         return simple(404, locale);
     }
-    serve_file(
-        target,
-        &metadata,
-        raw_query.contains("download"),
-        request,
-        locale,
-    )
+    let download = raw_query.contains("download");
+    let response = serve_file(target, &metadata, download, request, locale);
+    // One row per download, not per range request: a resumable client asks for
+    // the tail first when the browser restarts a transfer, and HEAD/304 are
+    // not downloads at all.
+    let starts_at_zero = request
+        .header("range")
+        .is_none_or(|value| value.trim().starts_with("bytes=0-"));
+    if download
+        && matches!(request.method, Method::Get)
+        && matches!(response.status, 200 | 206)
+        && starts_at_zero
+        && let Some(hook) = &ctx.on_download
+    {
+        hook(super::DownloadNotice {
+            name: target
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            bytes: metadata.len(),
+            peer,
+            dir: target.parent().map(Path::to_path_buf).unwrap_or_default(),
+        });
+    }
+    response
 }
 
 /// `GET /<dir>/?find=term` searches this folder and everything below it.

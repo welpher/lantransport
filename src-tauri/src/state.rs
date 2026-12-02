@@ -8,7 +8,16 @@ use crate::server::ServerHandle;
 use crate::server::i18n;
 use crate::settings::Settings;
 
-/// One finished upload, kept for the Activity tab across restarts.
+/// What a row in the Activity tab was: a file that arrived, or one that left.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ActivityKind {
+    #[default]
+    Upload,
+    Download,
+}
+
+/// One finished transfer, kept for the Activity tab across restarts.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct RecentUpload {
     pub name: String,
@@ -16,6 +25,10 @@ pub struct RecentUpload {
     pub peer: String,
     pub dir: String,
     pub at: u64,
+    /// Older `recent.json` files predate downloads and carry no kind; those
+    /// rows were uploads.
+    #[serde(default)]
+    pub kind: ActivityKind,
     /// How many files arrived in one drop; 1 for a plain upload.
     #[serde(default = "one")]
     pub files: u32,
