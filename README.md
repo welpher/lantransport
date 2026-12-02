@@ -1,5 +1,7 @@
 # LanTransport
 
+English · [简体中文](README.zh-CN.md)
+
 Share files across your local network from a small desktop app.
 
 Pick a folder, press **Start sharing**, and anyone on the same Wi‑Fi can open the
@@ -152,6 +154,16 @@ What that means in practice:
 HTTPS with a verifiable certificate needs a domain name pointing at the LAN
 address, which is why it is not offered here.
 
+### Why were some files in my folder skipped?
+
+Two things the browser does on its own, before anything reaches the app:
+
+- **Empty (0-byte) files are skipped** — the server refuses zero-length uploads,
+  so the page filters them out and says so in the result
+  (`2 empty files were skipped`).
+- **Symbolic links are not followed** — `webkitdirectory` and drag-and-drop do not
+  list them at all, so a folder that relies on symlinks uploads without them.
+
 ## Development
 
 Prerequisites: Node 20+, pnpm, Rust stable, and the
@@ -195,13 +207,3 @@ per-folder links and upload history.
 ## License
 
 MIT © 2026 welpher
-
-### Why were some files in my folder skipped?
-
-Two things the browser does on its own, before anything reaches the app:
-
-- **Empty (0-byte) files are skipped** — the server refuses zero-length uploads,
-  so the page filters them out and says so in the result
-  (`2 empty files were skipped`).
-- **Symbolic links are not followed** — `webkitdirectory` and drag-and-drop do not
-  list them at all, so a folder that relies on symlinks uploads without them.
