@@ -10,38 +10,83 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Markdown, the docs folder and the licence cannot break a build. A docs-only
+  # pull request still gets a green "check" (the required status) in seconds;
+  # everything else, and every push to main, runs the full suite.
+  changes:
+    runs-on: ubuntu-22.04
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: filter
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          base=$(git merge-base HEAD FETCH_HEAD)
+          if git diff --name-only "$base" HEAD | grep -qvE '(^docs/|\.md$|^LICENSE$)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
+    needs: changes
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
+      - name: Docs-only change
+        if: needs.changes.outputs.code != 'true'
+        run: echo "Only docs changed; nothing to build."
       - uses: pnpm/action-setup@v6
+        if: needs.changes.outputs.code == 'true'
       - uses: actions/setup-node@v7
+        if: needs.changes.outputs.code == 'true'
         with:
           node-version: 22
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.changes.outputs.code == 'true'
         with:
           components: clippy, rustfmt
       - uses: swatinem/rust-cache@v2
+        if: needs.changes.outputs.code == 'true'
         with:
           workspaces: src-tauri
       - name: System dependencies
+        if: needs.changes.outputs.code == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm i18n:check
-      - run: pnpm check:css
-      - run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: pnpm tauri build
+      - if: needs.changes.outputs.code == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: needs.changes.outputs.code == 'true'
+        run: pnpm build
+      - if: needs.changes.outputs.code == 'true'
+        run: pnpm i18n:check
+      - if: needs.changes.outputs.code == 'true'
+        run: pnpm check:css
+      - if: needs.changes.outputs.code == 'true'
+        run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
+      - if: needs.changes.outputs.code == 'true'
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - if: needs.changes.outputs.code == 'true'
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - if: needs.changes.outputs.code == 'true'
+        run: pnpm tauri build
 
   # The server has Windows-only branches (reserved names, drive letters,
   # trailing dots/spaces) and unix-only symlink handling. Linux-only CI never
   # compiles those, so a broken platform build only surfaced at release time.
   platforms:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
