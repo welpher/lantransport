@@ -794,24 +794,26 @@ fn page_js(filtered: &str) -> String {
 
 pub const STYLE: &str = r#"
 :root {
-  --bg: #f6f7f9;
+  --bg: #f5f7fa;
   --card: #ffffff;
-  --text: #1b1f24;
-  --muted: #6a737d;
-  --line: #e3e6ea;
+  --text: #101828;
+  --muted: #667085;
+  --line: #e4e7ec;
   --accent: #2563eb;
   --row-hover: #f2f5fa;
+  --danger: #d92d20;
   --ok: #16a34a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14171c;
-    --card: #1b1f26;
-    --text: #e6e9ee;
-    --muted: #9aa4b2;
-    --line: #2b313a;
+    --bg: #101318;
+    --card: #171b22;
+    --text: #e7eaf0;
+    --muted: #98a2b3;
+    --line: #262c36;
     --accent: #6ea8fe;
     --row-hover: #222832;
+    --danger: #ff7b72;
     --ok: #3fb950;
   }
 }
@@ -1316,7 +1318,7 @@ const UPLOAD_CSS: &str = r#"
   border: 1px solid var(--line); border-radius: 8px;
   color: var(--muted); background: var(--card);
 }
-.up-stop:hover { color: var(--danger, #d92d20); border-color: currentColor; }
+.up-stop:hover { color: var(--danger); border-color: currentColor; }
 #up-retry { align-self: flex-start; }
 
 @media (max-width: 620px) {
