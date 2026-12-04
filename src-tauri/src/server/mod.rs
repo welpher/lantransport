@@ -92,9 +92,23 @@ pub struct Hooks {
     pub on_clipboard: Option<ClipboardHook>,
 }
 
+/// The non-behavioural inputs of a server: where the log goes, the callbacks,
+/// and the identity the share page shows.
+#[derive(Default)]
+pub struct StartOptions {
+    pub log: Option<PathBuf>,
+    pub hooks: Option<Hooks>,
+    /// Custom share-page title; empty falls back to `device_name`.
+    pub page_title: String,
+    /// The cleaned OS computer name the fallback title is built from.
+    pub device_name: String,
+}
+
 pub struct ServerContext {
     pub log: Option<PathBuf>,
     pub mounts: Vec<Mount>,
+    pub page_title: RwLock<String>,
+    pub device_name: String,
     pub auth: RwLock<auth::Auth>,
     pub limiter: auth::AuthLimiter,
     pub upload: RwLock<UploadConfig>,
@@ -106,6 +120,31 @@ pub struct ServerContext {
     pub on_download: Option<DownloadHook>,
     pub on_batch_end: Option<BatchHook>,
     pub on_clipboard: Option<ClipboardHook>,
+}
+
+impl ServerContext {
+    /// The title above the listing, in the visitor's language.
+    pub fn title(&self, locale: &str) -> String {
+        let custom = self
+            .page_title
+            .read()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone();
+        if !custom.trim().is_empty() {
+            return custom;
+        }
+        let device = self.device_name.trim();
+        let device = if device.is_empty() {
+            "LanTransport"
+        } else {
+            device
+        };
+        i18n::t_args(
+            locale,
+            "page.share_default",
+            &[("name", device.to_string())],
+        )
+    }
 }
 
 pub struct ServerHandle {
@@ -194,8 +233,7 @@ impl ServerHandle {
         allow_lan: bool,
         password: Option<String>,
         upload: UploadConfig,
-        log: Option<PathBuf>,
-        hooks: Option<Hooks>,
+        options: StartOptions,
     ) -> Result<Self, StartError> {
         let mut mounts = Vec::new();
         for share in shares {
@@ -245,6 +283,12 @@ impl ServerHandle {
             .set_nonblocking(true)
             .map_err(|error| StartError::Io(error.to_string()))?;
 
+        let StartOptions {
+            log,
+            hooks,
+            page_title,
+            device_name,
+        } = options;
         let Hooks {
             on_urls_changed,
             on_upload,
@@ -255,6 +299,8 @@ impl ServerHandle {
         let context = Arc::new(ServerContext {
             log,
             mounts,
+            page_title: RwLock::new(page_title),
+            device_name,
             auth: RwLock::new(auth::Auth::new(password)),
             limiter: auth::AuthLimiter::default(),
             upload: RwLock::new(upload),
@@ -354,6 +400,14 @@ impl ServerHandle {
             .clipboard
             .write()
             .unwrap_or_else(|error| error.into_inner()) = config;
+    }
+
+    pub fn set_page_title(&self, title: String) {
+        *self
+            .context
+            .page_title
+            .write()
+            .unwrap_or_else(|error| error.into_inner()) = title;
     }
 
     /// What the window shows in the Clipboard tab, and the page polls.

@@ -9,6 +9,7 @@ import { LANGUAGES, detectLocale, normalizeLocale, translate } from "./i18n";
 
 interface Settings {
   shares: string[];
+  share_title: string;
   port: number;
   password: string | null;
   auto_start: boolean;
@@ -35,6 +36,7 @@ interface RecentUpload {
 interface Snapshot {
   version: string;
   platform: string;
+  device_name: string;
   settings: Settings;
   running: boolean;
   port: number | null;
@@ -88,6 +90,9 @@ const elements = {
   foldersHint: $("folders-hint"),
   folders: $("folders"),
   addFolder: $<HTMLButtonElement>("add-folder"),
+  pageNameLabel: $("page-name-label"),
+  pageName: $<HTMLInputElement>("page-name"),
+  pageNameHint: $("page-name-hint"),
   portLabel: $("port-label"),
   portState: $("port-state"),
   port: $<HTMLInputElement>("port"),
@@ -143,6 +148,7 @@ let qrFor: string | null = null;
 let shareQrUrl: string | null = null;
 let selectedUrl: string | null = null;
 let passwordTimer: number | null = null;
+let pageNameTimer: number | null = null;
 let networkNoteTimer: number | null = null;
 let dropHintTimer: number | null = null;
 let networkNote = false;
@@ -177,6 +183,15 @@ function schedulePortCheck(): void {
 async function persistPassword(password: string | null): Promise<void> {
   try {
     snapshot = await invoke<Snapshot>("update_password", { password });
+    apply();
+  } catch {
+    /* keep the field as the user typed it */
+  }
+}
+
+async function persistPageName(title: string): Promise<void> {
+  try {
+    snapshot = await invoke<Snapshot>("update_share_title", { title });
     apply();
   } catch {
     /* keep the field as the user typed it */
@@ -268,6 +283,8 @@ function text() {
     recentReceived: t("ui.recent_received"),
     recentDownloaded: t("ui.recent_downloaded"),
     groupConnection: t("ui.group_connection"),
+    pageName: t("ui.page_name"),
+    pageNameHint: t("ui.page_name_hint"),
     groupUploads: t("ui.group_uploads"),
     groupBehavior: t("ui.group_behavior"),
     theme: t("ui.theme"),
@@ -287,6 +304,11 @@ function updatePasswordClear(): void {
 
 function syncInputs(): void {
   const settings = snapshot?.settings;
+  const device = snapshot?.device_name || "LanTransport";
+  elements.pageName.placeholder = t("page.share_default", { name: device });
+  if (document.activeElement !== elements.pageName) {
+    elements.pageName.value = settings?.share_title ?? "";
+  }
   elements.port.value = String(settings?.port ?? draft.port);
   elements.password.value = draft.password;
   updatePasswordClear();
@@ -501,6 +523,8 @@ function apply(): void {
   elements.settingsPanel.hidden = tab !== "settings";
   elements.activityPanel.hidden = tab !== "activity";
   elements.connectionLabel.textContent = label.groupConnection;
+  elements.pageNameLabel.textContent = label.pageName;
+  elements.pageNameHint.textContent = label.pageNameHint;
   elements.uploadsGroupLabel.textContent = label.groupUploads;
   elements.behaviorLabel.textContent = label.groupBehavior;
   elements.settingsLocked.textContent = label.settingsLocked;
@@ -925,6 +949,11 @@ elements.addFolder.addEventListener("click", () => void addFolder());
 elements.port.addEventListener("input", schedulePortCheck);
 elements.port.addEventListener("blur", () => void checkPort());
 elements.password.addEventListener("input", schedulePasswordSave);
+elements.pageName.addEventListener("input", () => {
+  if (pageNameTimer !== null) window.clearTimeout(pageNameTimer);
+  const value = elements.pageName.value;
+  pageNameTimer = window.setTimeout(() => void persistPageName(value), 350);
+});
 elements.passwordClear.addEventListener("click", () => {
   elements.password.value = "";
   draft.password = "";

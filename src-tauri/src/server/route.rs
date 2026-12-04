@@ -114,7 +114,7 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
         if let Some(term) = super::http::query_param(&request.target, "find") {
             let term = term.trim();
             if !term.is_empty() {
-                return serve_find(&dirs, term, locale);
+                return serve_find(ctx, &dirs, term, locale);
             }
         }
         let uploads = ctx
@@ -127,7 +127,7 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
             .read()
             .map(|config| config.enabled)
             .unwrap_or(false);
-        return serve_listing(&ctx.mounts, &dirs, &decoded, locale, uploads, clipboard);
+        return serve_listing(ctx, &dirs, &decoded, locale, uploads, clipboard);
     }
 
     let requested_mount = super::http::query_param(&request.target, "src")
@@ -172,11 +172,20 @@ pub fn handle(request: &Request, ctx: &ServerContext, peer: IpAddr) -> Response 
 }
 
 /// `GET /<dir>/?find=term` searches this folder and everything below it.
-fn serve_find(dirs: &[(usize, PathBuf)], term: &str, locale: &str) -> Response {
+fn serve_find(
+    ctx: &ServerContext,
+    dirs: &[(usize, PathBuf)],
+    term: &str,
+    locale: &str,
+) -> Response {
     let roots: Vec<PathBuf> = dirs.iter().map(|(_, dir)| dir.clone()).collect();
     let found = listing::collect_matches(&roots, term);
     let nonce = nonce();
-    Response::html(200, listing::render_find(term, &found, locale, &nonce))
+    let page_title = ctx.title(locale);
+    Response::html(
+        200,
+        listing::render_find(term, &found, locale, &nonce, &page_title),
+    )
         .header("Cache-Control", "no-store")
         .header("Content-Security-Policy", format!("default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-{nonce}'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"))
 }
@@ -230,13 +239,14 @@ fn archive_name(url_path: &str, locale: &str) -> String {
 }
 
 fn serve_listing(
-    mounts: &[super::Mount],
+    ctx: &ServerContext,
     dirs: &[(usize, PathBuf)],
     url_path: &str,
     locale: &str,
     uploads: bool,
     clipboard: bool,
 ) -> Response {
+    let mounts = &ctx.mounts;
     let mut merged: BTreeMap<String, Entry> = BTreeMap::new();
     let mut readable = false;
     let mut total_size = 0u64;
@@ -295,14 +305,18 @@ fn serve_listing(
             .to_string()
     };
     let nonce = nonce();
+    let page_title = ctx.title(locale);
     let page = listing::render(
-        &dir_name,
-        url_path,
+        listing::Page {
+            dir_name: &dir_name,
+            url_path,
+            total_size,
+            locale,
+            nonce: &nonce,
+            page_title: &page_title,
+            features: listing::Features { uploads, clipboard },
+        },
         &entries,
-        total_size,
-        locale,
-        &nonce,
-        listing::Features { uploads, clipboard },
     );
     Response::html(200, page)
         .header("Cache-Control", "no-store")

@@ -3,8 +3,8 @@ use std::net::TcpStream;
 use std::path::Path;
 use std::time::Duration;
 
-use lantransport_lib::server::ServerHandle;
 use lantransport_lib::server::upload::UploadConfig;
+use lantransport_lib::server::{ServerHandle, StartOptions};
 
 struct Reply {
     status: u16,
@@ -41,8 +41,7 @@ fn start_many(roots: &[&Path], password: Option<&str>, upload: UploadConfig) -> 
         false,
         password.map(str::to_string),
         upload,
-        None,
-        None,
+        StartOptions::default(),
     )
     .expect("server starts")
 }
@@ -154,6 +153,42 @@ fn lists_visible_entries_and_hides_dotfiles() {
             .unwrap()
             .contains("nonce-")
     );
+}
+
+#[test]
+fn share_page_uses_the_custom_title_or_the_device_name() {
+    let root = temp_root("share-title");
+    let custom = ServerHandle::start(
+        std::slice::from_ref(&root),
+        0,
+        false,
+        None,
+        UploadConfig::default(),
+        StartOptions {
+            page_title: "张三的分享页".into(),
+            device_name: "Test Mac".into(),
+            ..Default::default()
+        },
+    )
+    .expect("server starts");
+    let page = get(custom.port, "/").text();
+    assert!(page.contains("<span class=\"owner\">张三的分享页</span>"));
+    drop(custom);
+
+    let fallback = ServerHandle::start(
+        std::slice::from_ref(&root),
+        0,
+        false,
+        None,
+        UploadConfig::default(),
+        StartOptions {
+            device_name: "Test Mac".into(),
+            ..Default::default()
+        },
+    )
+    .expect("server starts");
+    let page = get(fallback.port, "/").text();
+    assert!(page.contains("Shared from Test Mac"));
 }
 
 #[test]
@@ -444,8 +479,7 @@ fn the_port_can_be_used_again_right_after_a_stop() {
         true,
         None,
         upload.clone(),
-        None,
-        None,
+        StartOptions::default(),
     )
     .expect("server starts");
     let port = first.port;
@@ -460,8 +494,7 @@ fn the_port_can_be_used_again_right_after_a_stop() {
         true,
         None,
         upload,
-        None,
-        None,
+        StartOptions::default(),
     );
     assert!(
         again.is_ok(),
@@ -478,8 +511,7 @@ fn clipboard_server(name: &str) -> (std::path::PathBuf, ServerHandle) {
         false,
         None,
         UploadConfig::default(),
-        None,
-        None,
+        StartOptions::default(),
     )
     .expect("server starts");
     server.set_clipboard(lantransport_lib::server::ClipboardConfig { enabled: true });
@@ -604,16 +636,18 @@ fn a_started_download_is_reported_once() {
         false,
         None,
         UploadConfig::default(),
-        None,
-        Some(lantransport_lib::server::Hooks {
-            on_download: Some(Arc::new(move |notice| {
-                hook_seen
-                    .lock()
-                    .unwrap()
-                    .push((notice.name.clone(), notice.bytes));
-            })),
+        StartOptions {
+            hooks: Some(lantransport_lib::server::Hooks {
+                on_download: Some(Arc::new(move |notice| {
+                    hook_seen
+                        .lock()
+                        .unwrap()
+                        .push((notice.name.clone(), notice.bytes));
+                })),
+                ..Default::default()
+            }),
             ..Default::default()
-        }),
+        },
     )
     .expect("server starts");
 
@@ -712,27 +746,29 @@ fn a_batch_is_one_notice_per_file_and_one_end() {
                 key: "k3y".into(),
                 max_bytes: 1024,
             },
-            None,
-            Some(lantransport_lib::server::Hooks {
-                on_urls_changed: None,
-                on_upload: Some(Arc::new(move |notice| {
-                    seen_hook.lock().unwrap().push((notice.name, notice.batch));
-                })),
-                on_download: None,
-                on_clipboard: None,
-                on_batch_end: Some(Arc::new(move |event| {
-                    if event.done {
-                        ended_hook.lock().unwrap().push((event.id, event.label));
-                    } else {
-                        started_hook.lock().unwrap().push((
-                            event.id,
-                            event.count,
-                            event.total,
-                            event.done,
-                        ));
-                    }
-                })),
-            }),
+            StartOptions {
+                hooks: Some(lantransport_lib::server::Hooks {
+                    on_urls_changed: None,
+                    on_upload: Some(Arc::new(move |notice| {
+                        seen_hook.lock().unwrap().push((notice.name, notice.batch));
+                    })),
+                    on_download: None,
+                    on_clipboard: None,
+                    on_batch_end: Some(Arc::new(move |event| {
+                        if event.done {
+                            ended_hook.lock().unwrap().push((event.id, event.label));
+                        } else {
+                            started_hook.lock().unwrap().push((
+                                event.id,
+                                event.count,
+                                event.total,
+                                event.done,
+                            ));
+                        }
+                    })),
+                }),
+                ..Default::default()
+            },
         )
         .expect("server starts");
 
@@ -1362,14 +1398,16 @@ fn reports_finished_uploads_to_the_desktop() {
             key: "k3y".into(),
             max_bytes: 1024,
         },
-        None,
-        Some(lantransport_lib::server::Hooks {
-            on_urls_changed: None,
-            on_upload: Some(hook),
-            on_download: None,
-            on_batch_end: None,
-            on_clipboard: None,
-        }),
+        StartOptions {
+            hooks: Some(lantransport_lib::server::Hooks {
+                on_urls_changed: None,
+                on_upload: Some(hook),
+                on_download: None,
+                on_batch_end: None,
+                on_clipboard: None,
+            }),
+            ..Default::default()
+        },
     )
     .expect("server starts");
 

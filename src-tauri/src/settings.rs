@@ -10,6 +10,8 @@ pub struct Settings {
     /// Legacy single-folder field, migrated into `shares` on load.
     pub root: Option<String>,
     pub shares: Vec<String>,
+    /// The title above the share page listing. Empty means the computer name.
+    pub share_title: String,
     pub port: u16,
     pub password: Option<String>,
     pub auto_start: bool,
@@ -30,6 +32,7 @@ impl Default for Settings {
         Self {
             root: None,
             shares: Vec::new(),
+            share_title: String::new(),
             port: 8787,
             password: None,
             auto_start: false,
@@ -67,6 +70,7 @@ impl Settings {
         }
         settings.root = None;
         settings.theme = normalize_theme(&settings.theme);
+        settings.share_title = normalize_share_title(&settings.share_title);
         if settings.locale != "auto" {
             settings.locale = crate::server::i18n::normalize(&settings.locale)
                 .unwrap_or("en")
@@ -100,6 +104,11 @@ pub fn normalize_theme(value: &str) -> String {
     }
 }
 
+/// Trim and cap the title; an empty value means "use the computer name".
+pub fn normalize_share_title(value: &str) -> String {
+    value.trim().chars().take(40).collect()
+}
+
 /// A short, easy-to-type key: no 0/o/1/l/i, ten characters.
 pub fn generate_key() -> String {
     use std::hash::{BuildHasher, Hasher};
@@ -121,7 +130,7 @@ pub fn generate_key() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_theme;
+    use super::{normalize_share_title, normalize_theme};
 
     #[test]
     fn normalizes_theme_values() {
@@ -130,5 +139,12 @@ mod tests {
         assert_eq!(normalize_theme("dark"), "dark");
         assert_eq!(normalize_theme("Dark"), "auto");
         assert_eq!(normalize_theme(""), "auto");
+    }
+
+    #[test]
+    fn share_titles_are_trimmed_and_capped() {
+        assert_eq!(normalize_share_title("  张三的分享页  "), "张三的分享页");
+        assert_eq!(normalize_share_title("   "), "");
+        assert_eq!(normalize_share_title(&"x".repeat(60)).chars().count(), 40);
     }
 }

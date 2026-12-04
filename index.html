@@ -97,6 +97,11 @@
         <div id="settings-panel" class="stack panel" hidden>
           <section class="card">
             <h2 class="group-title" id="connection-label"></h2>
+            <label class="field">
+              <span id="page-name-label"></span>
+              <input id="page-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" />
+              <small id="page-name-hint" class="hint"></small>
+            </label>
             <label class="field port-field">
               <span id="port-label"></span>
               <input id="port" type="number" min="1" max="65535" inputmode="numeric" />
