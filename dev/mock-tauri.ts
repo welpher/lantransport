@@ -9,8 +9,10 @@ const locale = lang === "zh" || lang === "zh-CN" ? "zh-CN" : "en";
 const snapshot = {
   version: pkg.version,
   platform: "macos",
+  device_name: "welpher's MacBook Pro",
   settings: {
     shares: params.get("empty") === "1" ? [] : ["/Users/me/Downloads", "/Volumes/Photos"],
+    share_title: "",
     port: 8787,
     password: null,
     remember_password: false,
@@ -51,6 +53,10 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
   if (command === "get_snapshot") return structuredClone(snapshot) as T;
   if (command === "update_password") {
     snapshot.settings.password = (args?.password as string | null) ?? null;
+    return structuredClone(snapshot) as T;
+  }
+  if (command === "update_share_title") {
+    snapshot.settings.share_title = (args?.title as string) ?? "";
     return structuredClone(snapshot) as T;
   }
   if (command === "update_prefs" || command === "update_upload") {

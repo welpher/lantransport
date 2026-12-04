@@ -158,6 +158,8 @@ impl AppState {
 pub struct Snapshot {
     pub version: String,
     pub platform: String,
+    /// The OS computer name, used as the share page title when it is empty.
+    pub device_name: String,
     pub settings: Settings,
     pub running: bool,
     pub port: Option<u16>,
@@ -200,6 +202,7 @@ pub fn snapshot(app: &AppHandle) -> Snapshot {
     Snapshot {
         version: app.package_info().version.to_string(),
         platform: std::env::consts::OS.to_string(),
+        device_name: crate::device::name().to_string(),
         settings,
         running,
         port,

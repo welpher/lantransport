@@ -1,4 +1,5 @@
 mod commands;
+mod device;
 mod menu;
 pub mod server;
 mod settings;
@@ -84,6 +85,7 @@ pub fn run() {
             commands::stop_sharing,
             commands::update_prefs,
             commands::update_upload,
+            commands::update_share_title,
             commands::update_password,
             commands::update_clipboard,
             commands::clipboard_paste,

@@ -623,27 +623,32 @@ fn start_server(
         );
     });
 
-    let clipboard = clipboard_config(
-        &state
+    let (clipboard, page_title) = {
+        let settings = state
             .settings
             .lock()
             .unwrap_or_else(|error| error.into_inner())
-            .clone(),
-    );
+            .clone();
+        (clipboard_config(&settings), settings.share_title)
+    };
     let handle = ServerHandle::start(
         &paths,
         port,
         allow_lan,
         password,
         upload,
-        log,
-        Some(crate::server::Hooks {
-            on_urls_changed: Some(on_urls_changed),
-            on_upload: Some(on_upload),
-            on_download: Some(on_download),
-            on_batch_end: Some(on_batch_end),
-            on_clipboard: Some(on_clipboard),
-        }),
+        crate::server::StartOptions {
+            log,
+            hooks: Some(crate::server::Hooks {
+                on_urls_changed: Some(on_urls_changed),
+                on_upload: Some(on_upload),
+                on_download: Some(on_download),
+                on_batch_end: Some(on_batch_end),
+                on_clipboard: Some(on_clipboard),
+            }),
+            page_title,
+            device_name: crate::device::name().to_string(),
+        },
     )
     .map_err(|error| error_code(&error))?;
     handle.set_clipboard(clipboard);
@@ -945,6 +950,30 @@ pub fn clipboard_clear(app: AppHandle) -> Snapshot {
 #[tauri::command]
 pub fn check_port(port: u16) -> bool {
     crate::server::lan::port_available(port)
+}
+
+#[tauri::command]
+pub fn update_share_title(app: AppHandle, state: State<'_, AppState>, title: String) -> Snapshot {
+    let settings = {
+        let mut settings = state
+            .settings
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        settings.share_title = crate::settings::normalize_share_title(&title);
+        settings.clone()
+    };
+    // A running share reads the title on every request; push it so a refresh
+    // shows the new name without stopping.
+    if let Some(server) = state
+        .server
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .as_ref()
+    {
+        server.set_page_title(settings.share_title.clone());
+    }
+    let _ = settings.save(&app);
+    state::snapshot(&app)
 }
 
 #[tauri::command]

@@ -90,15 +90,28 @@ pub struct Features {
     pub clipboard: bool,
 }
 
-pub fn render(
-    dir_name: &str,
-    url_path: &str,
-    entries: &[Entry],
-    total_size: u64,
-    locale: &str,
-    nonce: &str,
-    features: Features,
-) -> String {
+/// Everything the listing template needs besides the rows.
+pub struct Page<'a> {
+    pub dir_name: &'a str,
+    pub url_path: &'a str,
+    pub total_size: u64,
+    pub locale: &'a str,
+    pub nonce: &'a str,
+    /// The share page's title (the visitor-facing name), empty in tests.
+    pub page_title: &'a str,
+    pub features: Features,
+}
+
+pub fn render(page: Page<'_>, entries: &[Entry]) -> String {
+    let Page {
+        dir_name,
+        url_path,
+        total_size,
+        locale,
+        nonce,
+        page_title,
+        features,
+    } = page;
     let uploads = features.uploads;
     let clipboard = features.clipboard;
     let t = |key: &str| i18n::t(locale, key);
@@ -236,7 +249,7 @@ pub fn render(
       <span class="hint" id="clip-meta"></span>
       <span class="clip-actions">
         <button class="btn" id="clip-paste" type="button">{paste}</button>
-        <button class="btn primary" id="clip-copy" type="button">{copy}</button>
+        <button class="btn primary" id="clip-copy" type="button" disabled>{copy}</button>
       </span>
     </div>
   </div>
@@ -255,8 +268,7 @@ pub fn render(
 
     let upload_button = if uploads {
         format!(
-            r#"<button class="btn up-btn" id="key-open" type="button" hidden>{}</button><button class="btn up-btn" id="up-open" type="button" hidden>{}</button>"#,
-            escape_html(&t("upload.set_key")),
+            r#"<button class="btn up-btn" id="up-open" type="button">{}</button>"#,
             escape_html(&t("upload.open"))
         )
     } else {
@@ -338,11 +350,10 @@ pub fn render(
     );
 
     let clip_strings = format!(
-        "const CLIP_MSG = {{ disabled: {}, empty: {}, pasted: {}, copied: {}, failed: {}, pasteHint: {}, me: {}, from: {} }};",
+        "const CLIP_MSG = {{ disabled: {}, empty: {}, pasted: {}, failed: {}, pasteHint: {}, me: {}, from: {} }};",
         js_string(&t("clip.disabled")),
         js_string(&t("clip.empty")),
         js_string(&t("clip.pasted")),
-        js_string(&t("clip.copied")),
         js_string(&t("clip.failed")),
         js_string(&t("clip.paste_hint")),
         js_string(&t("clip.me")),
@@ -402,6 +413,20 @@ pub fn render(
     } else {
         "page.footer"
     };
+    let heading = if page_title.is_empty() {
+        escape_html(dir_name)
+    } else {
+        format!(
+            "<span class=\"owner\">{}</span> <span class=\"sep\">·</span> {}",
+            escape_html(page_title),
+            escape_html(dir_name)
+        )
+    };
+    let doc_title = if page_title.is_empty() {
+        dir_name.to_string()
+    } else {
+        format!("{page_title} · {dir_name}")
+    };
 
     format!(
         r#"<!doctype html>
@@ -417,20 +442,20 @@ pub fn render(
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name='theme-color' content='#f6f7f9' media='(prefers-color-scheme: light)'>
 <meta name='theme-color' content='#14171c' media='(prefers-color-scheme: dark)'>
-<title>{title} · LanTransport</title>
+<title>{doc_title} · LanTransport</title>
 <style>{STYLE}{UPLOAD_CSS}</style>
 <div class="topline" id="topline"></div>
 <div class="top">
   <div class="top-inner">
-    <a class="brand" href="/">
+    <a class="brand" href="/" aria-label="LanTransport">
       <img class="brand-mark" src="/icon.png" alt="" width="40" height="40" draggable="false">
-      LanTransport
+      <span class="brand-name">LanTransport</span>
     </a>
     <div class="top-actions">{clipboard_button}{upload_button}<select id="lang" aria-label="{lang_label}">{lang_options}</select></div>
   </div>
 </div>
 <div class="wrap">
-  <h1>{title}</h1>
+  <h1>{heading}</h1>
   <div class="meta" id="meta">{items} · {total}</div>
   <div class="crumbs">{crumbs}</div>
   <div class="bar">
@@ -470,7 +495,8 @@ pub fn render(
 <script nonce="{nonce}">{clip_strings}{CLIP_JS}</script>
 "#,
         html_lang = escape_html(locale),
-        title = escape_html(dir_name),
+        doc_title = escape_html(&doc_title),
+        heading = heading,
         lang_label = escape_html(&t("page.language")),
         refresh_label = escape_html(&t("page.refresh")),
         lang_options = lang_options,
@@ -845,6 +871,8 @@ body {
 }
 .wrap { max-width: 992px; margin: 0 auto; padding: 0 16px 48px; }
 h1 { font-size: 19px; margin: 0 0 4px; font-weight: 600; letter-spacing: -0.01em; word-break: break-all; }
+h1 .owner { color: var(--muted); font-weight: 500; letter-spacing: 0; }
+h1 .sep { color: var(--muted); }
 .meta { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
 .crumbs { font-size: 14px; margin-bottom: 14px; word-break: break-all; }
 .crumbs a { color: var(--accent); text-decoration: none; }
@@ -1157,6 +1185,11 @@ select:focus-visible { border-color: var(--accent); }
   .icon-btn { width: 36px; height: 36px; }
 }
 
+/* The three controls need the width the wordmark takes on a phone. */
+@media (max-width: 480px) {
+  .brand-name { display: none; }
+}
+
 /* motion: short, purposeful, and off for anyone who asked for less */
 @keyframes row-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.06); } 100% { transform: scale(1); } }
@@ -1338,7 +1371,6 @@ const UPLOAD_JS: &str = r#"
   const modal = document.getElementById('up-modal');
   if (!modal) return;
   const openBtn = document.getElementById('up-open');
-  const keyBtn = document.getElementById('key-open');
   const clearBtn = document.getElementById('up-clear');
   const area = document.getElementById('up-area');
   const closeBtn = document.getElementById('up-close');
@@ -1374,8 +1406,6 @@ const UPLOAD_JS: &str = r#"
   const remember = () => { try { localStorage.setItem(storeKey, keyInput.value.trim()); } catch (e) {} };
   const syncActions = () => {
     const hasKey = keyInput.value.trim().length > 0;
-    if (openBtn) openBtn.hidden = !hasKey;
-    if (keyBtn) keyBtn.hidden = hasKey;
     if (clearBtn) clearBtn.hidden = !hasKey;
     if (area) area.hidden = !hasKey;
   };
@@ -1424,7 +1454,6 @@ const UPLOAD_JS: &str = r#"
     resetProgress();
   };
   if (openBtn) openBtn.addEventListener('click', openModal);
-  if (keyBtn) keyBtn.addEventListener('click', openModal);
   closeBtn.addEventListener('click', closeModal);
   modal.addEventListener('click', (event) => { if (event.target === modal) closeModal(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !modal.hidden) closeModal(); });
@@ -2037,10 +2066,12 @@ const CLIP_JS: &str = r#"
     timer = setInterval(refresh, 2000);
   });
   const closeModal = () => {
+    const hadFocus = modal.contains(document.activeElement);
     modal.hidden = true;
     editing = false;
     if (timer) clearInterval(timer);
     timer = null;
+    if (hadFocus) openBtn.focus();
   };
   closeBtn.addEventListener('click', closeModal);
   modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
@@ -2104,9 +2135,9 @@ const CLIP_JS: &str = r#"
       field.blur();
     }
     if (!copied) { status.textContent = CLIP_MSG.failed; return; }
-    status.textContent = CLIP_MSG.copied;
+    closeModal();
+    // Closing the dialog is the confirmation; emptying the slot is housekeeping.
     try { await call('/clipboard/clear', { method: 'POST' }); } catch (error) {}
-    await refresh();
   });
 })();
 "#;
@@ -2215,7 +2246,13 @@ fn walk_find(
     }
 }
 
-pub fn render_find(term: &str, found: &[Found], locale: &str, nonce: &str) -> String {
+pub fn render_find(
+    term: &str,
+    found: &[Found],
+    locale: &str,
+    nonce: &str,
+    page_title: &str,
+) -> String {
     let t = |key: &str| i18n::t(locale, key);
     let t1 = |key: &str, value: &str| i18n::t_args(locale, key, &[("n", value.to_string())]);
     let rows: String = found
@@ -2240,6 +2277,21 @@ pub fn render_find(term: &str, found: &[Found], locale: &str, nonce: &str) -> St
     } else {
         rows
     };
+    let heading_text = format!("{}: {}", t("page.find_title"), term);
+    let heading = if page_title.is_empty() {
+        escape_html(&heading_text)
+    } else {
+        format!(
+            "<span class=\"owner\">{}</span> <span class=\"sep\">·</span> {}",
+            escape_html(page_title),
+            escape_html(&heading_text)
+        )
+    };
+    let doc_title = if page_title.is_empty() {
+        t("page.find_title")
+    } else {
+        format!("{page_title} · {}", t("page.find_title"))
+    };
     format!(
         r#"<!doctype html>
 <html lang="{lang}">
@@ -2247,11 +2299,11 @@ pub fn render_find(term: &str, found: &[Found], locale: &str, nonce: &str) -> St
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="/icon.png" type="image/png">
-<title>{title} · LanTransport</title>
+<title>{doc_title} · LanTransport</title>
 <style>{STYLE}</style>
 <div class="wrap">
   <div class="top"><div class="top-inner">
-    <a class="brand" href="./"><img class="brand-mark" src="/icon.png" alt="" width="40" height="40" draggable="false">LanTransport</a>
+    <a class="brand" href="./" aria-label="LanTransport"><img class="brand-mark" src="/icon.png" alt="" width="40" height="40" draggable="false"><span class="brand-name">LanTransport</span></a>
     <div class="top-actions"><a class="btn" href="./">{back}</a></div>
   </div></div>
   <h1>{heading}</h1>
@@ -2264,10 +2316,10 @@ pub fn render_find(term: &str, found: &[Found], locale: &str, nonce: &str) -> St
 <script nonce="{nonce}"></script>
 "#,
         lang = escape_html(locale),
-        title = escape_html(&t("page.find_title")),
+        doc_title = escape_html(&doc_title),
         STYLE = STYLE,
         back = escape_html(&t("page.find_back")),
-        heading = escape_html(&format!("{}: {}", t("page.find_title"), term)),
+        heading = heading,
         count = escape_html(&t1("page.find_count", &found.len().to_string())),
         name = escape_html(&t("page.col.name")),
         size = escape_html(&t("page.col.size")),
@@ -2300,8 +2352,62 @@ mod tests {
                 label: "share".into(),
             }],
         }];
-        let page = render("x", "/", &entries, 1, "en", "abc", Features::default());
+        let page = render(
+            Page {
+                dir_name: "x",
+                url_path: "/",
+                total_size: 1,
+                locale: "en",
+                nonce: "abc",
+                page_title: "",
+                features: Features::default(),
+            },
+            &entries,
+        );
         assert!(!page.contains("<script>.txt"));
         assert!(page.contains("&lt;script&gt;.txt"));
+    }
+
+    #[test]
+    fn share_titles_are_escaped_and_optional() {
+        let entries = vec![Entry {
+            name: "a.txt".into(),
+            dir_mounts: Vec::new(),
+            files: vec![FileEntry {
+                mount: 0,
+                size: 1,
+                modified: None,
+                label: "share".into(),
+            }],
+        }];
+        let titled = render(
+            Page {
+                dir_name: "All files",
+                url_path: "/",
+                total_size: 1,
+                locale: "en",
+                nonce: "abc",
+                page_title: "<b>Zhang</b>",
+                features: Features::default(),
+            },
+            &entries,
+        );
+        assert!(titled.contains("&lt;b&gt;Zhang&lt;/b&gt;"));
+        assert!(!titled.contains("<b>Zhang</b>"));
+        assert!(titled.contains("<span class=\"owner\">"));
+
+        let plain = render(
+            Page {
+                dir_name: "All files",
+                url_path: "/",
+                total_size: 1,
+                locale: "en",
+                nonce: "abc",
+                page_title: "",
+                features: Features::default(),
+            },
+            &entries,
+        );
+        assert!(!plain.contains("class=\"owner\""));
     }
 }
