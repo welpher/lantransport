@@ -1,13 +1,13 @@
 {
   "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Share files across your local network from a small tray app",
   "homepage": "https://github.com/welpher/lantransport",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/welpher/lantransport/releases/download/v0.5.0/LanTransport_0.5.0_x64-portable.zip",
-      "hash": "8e9e458ad99cb3651f9aba0dab8524d739cb15f3a81f5abca2bda687ea4a3548"
+      "url": "https://github.com/welpher/lantransport/releases/download/v0.5.1/LanTransport_0.5.1_x64-portable.zip",
+      "hash": "3ca5d34261bf0e98338ef9db09db6861a390ee02d80a3852951f3e8904f90dc5"
     }
   },
   "bin": "lantransport.exe",

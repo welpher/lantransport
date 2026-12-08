@@ -1,5 +1,5 @@
 PackageIdentifier: welpher.LanTransport
-PackageVersion: 0.5.0
+PackageVersion: 0.5.1
 InstallerType: nullsoft
 Scope: user
 InstallModes:
@@ -9,7 +9,7 @@ InstallModes:
 UpgradeBehavior: install
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/welpher/lantransport/releases/download/v0.5.0/LanTransport_0.5.0_x64-setup.exe
-    InstallerSha256: EDE8299B3C27923876DF61319B825A4A5C0378365DD2A474D1B3A3AB22CAA8B9
+    InstallerUrl: https://github.com/welpher/lantransport/releases/download/v0.5.1/LanTransport_0.5.1_x64-setup.exe
+    InstallerSha256: 9AC4C8271D2405CFA3D4E6EFB66C52AFE7A1DFC04DF57B2DCF48B0CCCFC269C5
 ManifestType: installer
 ManifestVersion: 1.6.0

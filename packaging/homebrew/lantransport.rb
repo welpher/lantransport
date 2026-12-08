@@ -1,6 +1,6 @@
 cask "lantransport" do
-  version "0.5.0"
-  sha256 "d69427f561f828ff683cf5a2f137f41ca596d5892ed60c8fb3f813ac450158f7"
+  version "0.5.1"
+  sha256 "dd44624db7269f82984113978207b760bab420f22704c770ebe47ec8d15757c5"
 
   url "https://github.com/welpher/lantransport/releases/download/v#{version}/LanTransport_#{version}_universal.dmg"
   name "LanTransport"
