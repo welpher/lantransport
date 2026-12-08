@@ -141,6 +141,7 @@
   "ui.recent_files": "{n} files",
   "ui.recent_received": "Received",
   "ui.recent_downloaded": "Downloaded",
+  "ui.recent_partial": "Partial",
   "page.find_title": "Search results",
   "page.find_empty": "Nothing matched in this folder or below it.",
   "page.find_count": "{n} matches",

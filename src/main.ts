@@ -29,8 +29,12 @@ interface RecentUpload {
   dir: string;
   at: number;
   files: number;
+  /** The batch a folder row grows from; absent on single files. */
+  batch?: string | null;
   /** Older records predate downloads and carry no kind. */
   kind?: "upload" | "download";
+  /** A folder batch that stopped before its end. */
+  partial?: boolean;
 }
 
 interface Snapshot {
@@ -282,6 +286,7 @@ function text() {
     recentFiles: t("ui.recent_files"),
     recentReceived: t("ui.recent_received"),
     recentDownloaded: t("ui.recent_downloaded"),
+    recentPartial: t("ui.recent_partial"),
     groupConnection: t("ui.group_connection"),
     pageName: t("ui.page_name"),
     pageNameHint: t("ui.page_name_hint"),
@@ -331,6 +336,15 @@ async function openFolder(path: string): Promise<void> {
   }
 }
 
+async function revealFile(dir: string, name: string): Promise<void> {
+  try {
+    await invoke("reveal_path_command", { dir, name });
+  } catch (error) {
+    localError = String(error);
+    apply();
+  }
+}
+
 function humanSize(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let value = bytes;
@@ -365,6 +379,11 @@ function renderRecent(): void {
     name.className = "recent-name";
     name.textContent = item.name || label.recentFiles.replace("{n}", String(files));
     name.title = name.textContent;
+
+    const partial = document.createElement("span");
+    partial.className = "recent-partial";
+    partial.textContent = label.recentPartial;
+    partial.hidden = !item.partial;
 
     const meta = document.createElement("span");
     meta.className = "recent-meta";
@@ -405,9 +424,13 @@ function renderRecent(): void {
     reveal.textContent = "↗";
     reveal.title = label.reveal;
     reveal.setAttribute("aria-label", label.reveal);
-    reveal.addEventListener("click", () => void openFolder(item.dir));
+    reveal.addEventListener("click", () => {
+      // A single file is revealed and selected; a folder is opened.
+      if (!item.batch && files <= 1) void revealFile(item.dir, item.name);
+      else void openFolder(item.dir);
+    });
 
-    row.append(icon, name, direction, meta, reveal);
+    row.append(icon, name, partial, direction, meta, reveal);
     return row;
   });
   if (!rows.length) {

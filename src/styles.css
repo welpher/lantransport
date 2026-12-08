@@ -461,6 +461,15 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
   color: var(--accent);
 }
 .recent-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.recent-partial {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--danger);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 6px;
+}
 .recent-meta { flex: 0 0 auto; color: var(--muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .recent-dir { flex: 0 0 auto; display: inline-flex; color: var(--muted); }
 .folders-empty {

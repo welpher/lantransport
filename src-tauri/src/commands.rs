@@ -205,6 +205,27 @@ fn batch_name(batch: &crate::state::PendingBatch, file: &str) -> String {
     file.to_string()
 }
 
+/// The share root that contains `dir` and the first path component under it.
+/// A folder batch is recorded against that first level, not its deepest
+/// common ancestor.
+fn share_top(dir: &Path, roots: &[std::path::PathBuf]) -> Option<(std::path::PathBuf, String)> {
+    roots
+        .iter()
+        .filter_map(|root| {
+            let rel = dir.strip_prefix(root).ok()?;
+            let first = rel.components().next()?;
+            Some((
+                root.join(first),
+                first.as_os_str().to_string_lossy().into_owned(),
+            ))
+        })
+        .max_by_key(|(path, _)| path.components().count())
+}
+
+fn is_share_root(dir: &Path, roots: &[std::path::PathBuf]) -> bool {
+    roots.iter().any(|root| root == dir)
+}
+
 fn show_notification(app: &AppHandle, body: String) {
     if let Err(error) = app
         .notification()
@@ -276,6 +297,58 @@ pub fn open_folder_command(path: String) -> Result<(), String> {
     }
 }
 
+/// Reveal a single file in the system file manager; fall back to its folder
+/// when the file is gone.
+#[tauri::command]
+pub fn reveal_path_command(dir: String, name: String) -> Result<(), String> {
+    let path = Path::new(&dir).join(&name);
+    if path.is_file() {
+        return reveal_path(&path);
+    }
+    if path.is_dir() {
+        return if open_folder(&path) {
+            Ok(())
+        } else {
+            Err("open_failed".into())
+        };
+    }
+    let Some(folder) = nearest_folder(Path::new(&dir)) else {
+        return Err("folder_gone".into());
+    };
+    if open_folder(&folder) {
+        Ok(())
+    } else {
+        Err("open_failed".into())
+    }
+}
+
+fn reveal_path(path: &Path) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let spawned = std::process::Command::new("/usr/bin/open")
+        .arg("-R")
+        .arg(path)
+        .spawn()
+        .is_ok();
+    #[cfg(target_os = "windows")]
+    let spawned = std::process::Command::new("explorer")
+        .arg(format!("/select,{}", path.display()))
+        .spawn()
+        .is_ok();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let spawned = {
+        let parent = path.parent().unwrap_or(path);
+        std::process::Command::new("xdg-open")
+            .arg(parent)
+            .spawn()
+            .is_ok()
+    };
+    if spawned {
+        Ok(())
+    } else {
+        Err("open_failed".into())
+    }
+}
+
 pub(crate) fn append_log(app: &AppHandle, message: &str) {
     if let Ok(dir) = app.path().app_log_dir() {
         let line = format!(
@@ -337,6 +410,10 @@ fn start_server(
     }
 
     let paths: Vec<std::path::PathBuf> = shares.iter().map(std::path::PathBuf::from).collect();
+    let share_roots: Vec<std::path::PathBuf> = paths
+        .iter()
+        .filter_map(|path| std::fs::canonicalize(path).ok())
+        .collect();
     let log = app
         .path()
         .app_log_dir()
@@ -348,13 +425,15 @@ fn start_server(
         let _ = notify_app.emit("snapshot", snapshot);
         let _ = crate::tray::refresh(&notify_app);
     });
+    let upload_roots = share_roots.clone();
     let upload_app = app.clone();
     let on_upload: crate::server::UploadHook = Arc::new(move |notice| {
         let state = upload_app.state::<AppState>();
         let now = unix_now();
         let Some(id) = notice.batch.clone() else {
-            // A single file: one row, one notification, as before.
-            {
+            // A single file at the share root gets a row; a file uploaded into
+            // a subfolder stays out of the top-level activity list.
+            if is_share_root(&notice.dir, &upload_roots) {
                 let mut recent = state
                     .recent
                     .lock()
@@ -368,11 +447,21 @@ fn start_server(
                     kind: crate::state::ActivityKind::Upload,
                     files: 1,
                     batch: None,
+                    partial: false,
                 });
                 while recent.len() > crate::state::RECENT_LIMIT {
                     recent.pop_back();
                 }
                 persist_recent(&upload_app, &recent);
+            } else {
+                append_log(
+                    &upload_app,
+                    &format!(
+                        "ignored deep single upload {} in {}",
+                        notice.name,
+                        notice.dir.display()
+                    ),
+                );
             }
             notify_uploads(&upload_app);
             let locale = state.ui_locale();
@@ -396,35 +485,55 @@ fn start_server(
         // Part of a drop. A folder becomes one row and one notification, so a
         // 1900-file folder does not become 1900 rows; a multi-file pick keeps one
         // row per file, because those files are unrelated to each other.
-        let (first, folder, name, files, bytes, emit) = {
+        let (first, folder, name, dir, files, bytes, complete, emit) = {
             let mut batches = state
                 .batches
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
-            // A page that vanished mid-upload leaves its batch behind; ten
-            // minutes of silence is enough to forget it.
-            batches.retain(|_, batch| now.saturating_sub(batch.started) < 600);
-            let batch = batches
-                .entry(id.clone())
-                .or_insert_with(|| crate::state::PendingBatch {
-                    started: now,
-                    ..Default::default()
-                });
+            // A page that vanished mid-upload leaves its batch behind; an hour
+            // of silence is enough to forget it, and long enough for a paused
+            // upload. A late file must never become a single-file row.
+            batches.retain(|_, batch| now.saturating_sub(batch.last_activity) < 3600);
+            let Some(batch) = batches.get_mut(&id) else {
+                append_log(
+                    &upload_app,
+                    &format!("ignored late file {} for batch {id}", notice.name),
+                );
+                return;
+            };
+            batch.last_activity = now;
             let first = !batch.row;
             batch.row = true;
             accumulate(batch, &notice);
+            let complete = batch.expected_files > 0
+                && batch.files >= batch.expected_files
+                && batch.bytes >= batch.expected_bytes;
+            let folder = batch.folder;
+            let fallback = batch_name(batch, &notice.name);
+            let (dir, name) = if folder {
+                share_top(&notice.dir, &upload_roots)
+                    .map(|(path, name)| (path.to_string_lossy().into_owned(), name))
+                    .unwrap_or_else(|| (notice.dir.to_string_lossy().into_owned(), fallback))
+            } else {
+                (
+                    notice.dir.to_string_lossy().into_owned(),
+                    notice.name.clone(),
+                )
+            };
             // A folder is one row that grows, so its updates are throttled; a
             // multi-file pick is one row per file, so every file has to show.
-            let emit = first || !batch.folder || now_ms().saturating_sub(batch.last_emit) >= 300;
+            let emit = first || !folder || now_ms().saturating_sub(batch.last_emit) >= 300;
             if emit {
                 batch.last_emit = now_ms();
             }
             (
                 first,
-                batch.folder,
-                batch_name(batch, &notice.name),
+                folder,
+                name,
+                dir,
                 batch.files,
                 batch.bytes,
+                complete,
                 emit,
             )
         };
@@ -445,20 +554,35 @@ fn start_server(
                 Some(row) => {
                     row.files = files;
                     row.bytes = bytes;
+                    row.dir = dir.clone();
+                    row.name = name.clone();
+                    row.partial = !complete;
                 }
                 None => {
-                    recent.push_front(crate::state::RecentUpload {
-                        name: name.clone(),
-                        bytes: if folder { bytes } else { notice.bytes },
-                        peer: notice.peer.to_string(),
-                        dir: notice.dir.to_string_lossy().into_owned(),
-                        at: now,
-                        kind: crate::state::ActivityKind::Upload,
-                        files: if folder { files } else { 1 },
-                        batch: folder.then(|| id.clone()),
-                    });
-                    while recent.len() > crate::state::RECENT_LIMIT {
-                        recent.pop_back();
+                    if folder || is_share_root(Path::new(&dir), &upload_roots) {
+                        recent.push_front(crate::state::RecentUpload {
+                            name: name.clone(),
+                            bytes: if folder { bytes } else { notice.bytes },
+                            peer: notice.peer.to_string(),
+                            dir: dir.clone(),
+                            at: now,
+                            kind: crate::state::ActivityKind::Upload,
+                            files: if folder { files } else { 1 },
+                            batch: folder.then(|| id.clone()),
+                            partial: folder && !complete,
+                        });
+                        while recent.len() > crate::state::RECENT_LIMIT {
+                            recent.pop_back();
+                        }
+                    } else {
+                        append_log(
+                            &upload_app,
+                            &format!(
+                                "ignored deep multi-file item {} in {}",
+                                notice.name,
+                                notice.dir.display()
+                            ),
+                        );
                     }
                 }
             }
@@ -516,9 +640,21 @@ fn start_server(
         }
     });
 
+    let download_roots = share_roots.clone();
     let download_app = app.clone();
     let on_download: crate::server::DownloadHook = Arc::new(move |notice| {
         let state = download_app.state::<AppState>();
+        if !is_share_root(&notice.dir, &download_roots) {
+            append_log(
+                &download_app,
+                &format!(
+                    "ignored deep download {} in {}",
+                    notice.name,
+                    notice.dir.display()
+                ),
+            );
+            return;
+        }
         {
             let mut recent = state
                 .recent
@@ -533,6 +669,7 @@ fn start_server(
                 kind: crate::state::ActivityKind::Download,
                 files: 1,
                 batch: None,
+                partial: false,
             });
             while recent.len() > crate::state::RECENT_LIMIT {
                 recent.pop_back();
@@ -558,6 +695,7 @@ fn start_server(
     });
 
     let batch_app = app.clone();
+    let batch_roots = share_roots.clone();
     let on_batch_end: crate::server::BatchHook = Arc::new(move |event| {
         let state = batch_app.state::<AppState>();
         if !event.done {
@@ -567,17 +705,20 @@ fn start_server(
                 .batches
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
+            let now = unix_now();
+            batches.retain(|_, batch| now.saturating_sub(batch.last_activity) < 3600);
             let batch =
                 batches
                     .entry(event.id.clone())
                     .or_insert_with(|| crate::state::PendingBatch {
-                        started: unix_now(),
+                        last_activity: now,
                         ..Default::default()
                     });
             batch.folder = event.label.is_some();
             batch.label = event.label.clone().or(batch.label.take());
             batch.expected_files = event.count;
             batch.expected_bytes = event.total;
+            batch.last_activity = now;
             return;
         }
         let pending = state
@@ -603,10 +744,20 @@ fn start_server(
         {
             row.files = pending.files;
             row.bytes = pending.bytes;
-            // The files may have spread over subfolders; open their shared root.
-            if let Some(dir) = pending.dir.as_deref() {
-                row.dir = dir.to_string();
+            // Record the first level under the share root, not the deepest
+            // common ancestor the files happened to share.
+            if let Some((path, name)) = pending
+                .dir
+                .as_deref()
+                .and_then(|dir| share_top(Path::new(dir), &batch_roots))
+            {
+                row.dir = path.to_string_lossy().into_owned();
+                row.name = name;
             }
+            let complete = pending.expected_files == 0
+                || (pending.files >= pending.expected_files
+                    && pending.bytes >= pending.expected_bytes);
+            row.partial = !complete;
         }
         drop(recent);
         notify_uploads(&batch_app);
