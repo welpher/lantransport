@@ -35,6 +35,10 @@ pub struct RecentUpload {
     /// The batch this row belongs to, so the row can grow while files arrive.
     #[serde(default)]
     pub batch: Option<String>,
+    /// A folder batch that stopped before `end=1` (cancel, refresh, timeout):
+    /// the files that arrived are real, but the drop did not finish.
+    #[serde(default)]
+    pub partial: bool,
 }
 
 fn one() -> u32 {
@@ -50,7 +54,6 @@ pub struct PendingBatch {
     pub files: u32,
     pub bytes: u64,
     pub dir: Option<String>,
-    pub started: u64,
     /// What the page said it was about to send, for the first notification.
     pub expected_files: u32,
     pub expected_bytes: u64,
@@ -61,6 +64,8 @@ pub struct PendingBatch {
     pub folder: bool,
     /// When the window was last told about this batch, in milliseconds.
     pub last_emit: u64,
+    /// Last start/file/heartbeat, used to forget a page that went away.
+    pub last_activity: u64,
 }
 
 pub const RECENT_LIMIT: usize = 50;

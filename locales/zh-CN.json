@@ -141,6 +141,7 @@
   "ui.recent_files": "{n} 个文件",
   "ui.recent_received": "收到",
   "ui.recent_downloaded": "已下载",
+  "ui.recent_partial": "未完成",
   "page.find_title": "搜索结果",
   "page.find_empty": "这个文件夹及其子文件夹里都没有匹配的文件。",
   "page.find_count": "{n} 个匹配",

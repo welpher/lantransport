@@ -1241,22 +1241,21 @@ const UPLOAD_CSS: &str = r#"
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #ffffff));
-  transition: width .2s linear, background-color .3s ease;
+  transition: width .2s linear;
   position: relative;
   overflow: hidden;
 }
-/* a sheen that keeps moving while bytes are flowing */
+/* A sheen that keeps moving while bytes are flowing; it is clipped to the
+   filled part, so only the blue region glows and the empty track stays flat. */
 .progress:not(.done) .progress-bar::after {
   content: "";
   position: absolute;
   top: 0;
-  right: 0;
   bottom: 0;
-  left: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent);
   width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent);
   animation: sheen 1.1s linear infinite;
+  pointer-events: none;
 }
 @keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
 .progress.done {
@@ -1353,12 +1352,19 @@ const UPLOAD_CSS: &str = r#"
 .clip-actions { display: flex; gap: 8px; }
 .up-progress-row { display: flex; align-items: center; gap: 8px; }
 .up-progress-row .progress { flex: 1 1 auto; }
-.up-stop {
-  flex: 0 0 auto; width: 26px; height: 26px; padding: 0;
-  border: 1px solid var(--line); border-radius: 8px;
-  color: var(--muted); background: var(--card);
+/* Pause and cancel are the same control in different colours; sharing the
+   box, border and radius keeps them from looking like two icon sets. */
+.up-progress-row .icon-btn {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--muted);
 }
-.up-stop:hover { color: var(--danger); border-color: currentColor; }
+.up-progress-row .icon-btn:hover { color: var(--accent); border-color: currentColor; }
+.up-progress-row .up-stop:hover { color: var(--danger); border-color: currentColor; }
 #up-retry { align-self: flex-start; }
 
 @media (max-width: 620px) {
@@ -1389,8 +1395,9 @@ const UPLOAD_JS: &str = r#"
   const active = new Set();
   let cancelled = false;
   let paused = false;
-  const PAUSE_GLYPH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12"/><path d="M15 6v12"/></svg>';
-  const PLAY_GLYPH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="none" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  let pausedAt = 0;
+  const PAUSE_GLYPH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7v10"/><path d="M17 7v10"/></svg>';
+  const PLAY_GLYPH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="none" aria-hidden="true"><path d="M7 7v10l10-5z"/></svg>';
   let uploading = false;
   const progress = document.getElementById('up-progress');
   const progressRow = document.getElementById('up-progress-row');
@@ -1435,7 +1442,7 @@ const UPLOAD_JS: &str = r#"
   const openModal = () => {
     const running = uploading;
     modal.hidden = false;
-    resetProgress();
+    if (!running) resetProgress();
     if (running) {
       cancelled = false;
       cancelBtn.hidden = false;
@@ -1451,7 +1458,7 @@ const UPLOAD_JS: &str = r#"
   };
   const closeModal = () => {
     modal.hidden = true;
-    resetProgress();
+    if (!uploading) resetProgress();
   };
   if (openBtn) openBtn.addEventListener('click', openModal);
   closeBtn.addEventListener('click', closeModal);
@@ -1700,7 +1707,7 @@ const UPLOAD_JS: &str = r#"
       xhr.setRequestHeader('X-Upload-Total', String(file.size));
       if (offset > 0) xhr.setRequestHeader('X-Upload-Offset', String(offset));
       xhr.upload.onprogress = event => {
-        if (event.lengthComputable) onProgress(offset + event.loaded);
+        onProgress(offset + event.loaded);
       };
       active.add(xhr);
       const done = () => active.delete(xhr);
@@ -1752,6 +1759,7 @@ const UPLOAD_JS: &str = r#"
     retryBtn.hidden = true;
     cancelled = false;
     paused = false;
+    pausedAt = 0;
     uploading = true;
     setBusy(true);
     try {
@@ -1787,6 +1795,7 @@ const UPLOAD_JS: &str = r#"
         job.workers ??
         (items.length > 1 && total / items.length <= 8 * 1024 * 1024 ? 3 : 1);
       const startedAt = job.startedAt ?? performance.now();
+      let pausedMs = job.pausedMs ?? 0;
       const inFlight = new Map();
       let finished = items.filter(item => item.done).length;
       let finishedBytes = items
@@ -1794,8 +1803,11 @@ const UPLOAD_JS: &str = r#"
         .reduce((sum, item) => sum + item.file.size, 0);
       const report = () => {
         const current = finishedBytes + Array.from(inFlight.values()).reduce((sum, value) => sum + value, 0);
-        const percent = total > 0 ? Math.min(100, Math.round(current / total * 100)) : 100;
-        const elapsed = Math.max(0.2, (performance.now() - startedAt) / 1000);
+        const allDone = finished >= items.length;
+        const percent = allDone
+          ? 100
+          : Math.min(99, total > 0 ? Math.round(current / total * 100) : 99);
+        const elapsed = Math.max(0.2, (performance.now() - startedAt - pausedMs) / 1000);
         const speed = current / elapsed;
         const eta = speed > 0 && total > current ? (total - current) / speed : 0;
         status.textContent = finished + '/' + items.length + ' · ' + percent + '% · '
@@ -1805,6 +1817,10 @@ const UPLOAD_JS: &str = r#"
         bar.style.width = percent + '%';
       };
       const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+      // Show the row at 0% (or the resumed percentage) before the first byte:
+      // the first upload progress event can be late, and a fast file would
+      // otherwise jump from nothing straight to 100%.
+      report();
       // A paused job resumes with its own batch: the app must not see a second
       // "start" for the same drop.
       if (batch && !job.started) await startBatch(batch, label, items.length, total, key);
@@ -1874,6 +1890,7 @@ const UPLOAD_JS: &str = r#"
           total,
           workers,
           startedAt,
+          pausedMs,
           started: true,
         });
         queued = jobs.reduce(
@@ -1883,7 +1900,10 @@ const UPLOAD_JS: &str = r#"
         return;
       }
       if (!cancelled) for (const dir of job.folders) await makeFolder(dir, key);
-      if (batch) await endBatch(batch, label, key);
+      // A cancelled drop did not end: the app keeps its partial row and the
+      // files that already arrived. Sending end here made the late in-flight
+      // files look like standalone uploads afterwards.
+      if (batch && !cancelled) await endBatch(batch, label, key);
       truncated = truncated || job.truncated;
     }
     cancelBtn.hidden = true;
@@ -1964,6 +1984,7 @@ const UPLOAD_JS: &str = r#"
     if (!uploading) return;
     if (!paused) {
       paused = true;
+      pausedAt = performance.now();
       pauseBtn.setAttribute('aria-label', UP_MSG.resume);
       pauseBtn.title = UP_MSG.resume;
       pauseBtn.innerHTML = PLAY_GLYPH;
@@ -1971,6 +1992,11 @@ const UPLOAD_JS: &str = r#"
       // Abort what is in flight; the files keep their .part and resume later.
       for (const xhr of Array.from(active)) xhr.abort();
       return;
+    }
+    if (pausedAt) {
+      const pausedFor = performance.now() - pausedAt;
+      pausedAt = 0;
+      if (jobs[0]) jobs[0].pausedMs = (jobs[0].pausedMs || 0) + pausedFor;
     }
     paused = false;
     pauseBtn.setAttribute('aria-label', UP_MSG.pause);
