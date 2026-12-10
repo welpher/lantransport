@@ -28,7 +28,7 @@ serde_json = "1"
 base64 = "0.23"
 percent-encoding = "2"
 mime_guess = "2"
-if-addrs = "0.15"
+if-addrs = "0.16"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tauri-plugin-notification = "2.8.1"
 socket2 = "0.6"
