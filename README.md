@@ -10,6 +10,8 @@ an **upload key** can also drop files into the folder they are viewing.
 
 No account, no cloud, no relay: the files never leave your network.
 
+![LanTransport demo](docs/media/lan-demo-en.gif)
+
 ```
 ┌──────────────────────────────────────────────────────────┐
 │                                                          │
