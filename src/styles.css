@@ -610,14 +610,14 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
 }
-#security { line-height: 1.45; }
+#security { line-height: 1.45; text-align: center; }
 .muted { color: var(--muted); white-space: nowrap; }
 .footer-right { display: flex; align-items: center; justify-content: center; gap: 14px; align-self: center; }
 .footlink { color: var(--muted); text-decoration: none; cursor: pointer; }
