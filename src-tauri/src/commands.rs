@@ -44,17 +44,22 @@ fn normalize_shares(shares: Vec<String>) -> Vec<String> {
     out
 }
 
-pub fn add_shared_folders(app: &AppHandle, paths: &[std::path::PathBuf]) -> (usize, usize) {
+pub fn add_shared_folders(
+    app: &AppHandle,
+    paths: &[std::path::PathBuf],
+) -> (Vec<String>, usize, usize) {
     let state = app.state::<AppState>();
     let added = {
         let mut settings = state
             .settings
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        let mut added = 0;
+        let mut added: Vec<String> = Vec::new();
         let mut known = 0;
+        let mut rejected = 0;
         for path in paths {
             if !path.is_dir() {
+                rejected += 1;
                 continue;
             }
             let text = path.to_string_lossy().into_owned();
@@ -62,16 +67,24 @@ pub fn add_shared_folders(app: &AppHandle, paths: &[std::path::PathBuf]) -> (usi
                 known += 1;
                 continue;
             }
-            settings.shares.push(text);
-            added += 1;
+            settings.shares.push(text.clone());
+            added.push(text);
         }
-        if added > 0 {
+        if !added.is_empty() {
             let _ = settings.save(app);
         }
-        (added, known)
+        (added, known, rejected)
     };
     notify(app);
     added
+}
+
+/// Counts folders and non-folders in a pending drag, so the window can say
+/// "folders only" while the item still hovers instead of after it is dropped.
+#[tauri::command]
+pub fn inspect_drop(paths: Vec<std::path::PathBuf>) -> (usize, usize) {
+    let folders = paths.iter().filter(|path| path.is_dir()).count();
+    (folders, paths.len() - folders)
 }
 
 pub fn error_code(error: &StartError) -> String {

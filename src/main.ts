@@ -94,6 +94,9 @@ const elements = {
   foldersHint: $("folders-hint"),
   folders: $("folders"),
   addFolder: $<HTMLButtonElement>("add-folder"),
+  dropOverlay: $<HTMLElement>("drop-overlay"),
+  dropOverlayText: $("drop-overlay-text"),
+  dropToast: $<HTMLElement>("drop-toast"),
   pageNameLabel: $("page-name-label"),
   pageName: $<HTMLInputElement>("page-name"),
   pageNameHint: $("page-name-hint"),
@@ -154,7 +157,6 @@ let selectedUrl: string | null = null;
 let passwordTimer: number | null = null;
 let pageNameTimer: number | null = null;
 let networkNoteTimer: number | null = null;
-let dropHintTimer: number | null = null;
 let networkNote = false;
 let portTimer: number | null = null;
 let portStatus: "unknown" | "free" | "used" = "unknown";
@@ -263,7 +265,11 @@ function text() {
     remove: t("ui.remove"),
     foldersHint: t("ui.folders_hint"),
     dropAdded: t("ui.drop_added"),
+    dropAddedMany: t("ui.drop_added_many"),
     dropKnown: t("ui.drop_known"),
+    dropRejected: t("ui.drop_rejected"),
+    dropFilesOnly: t("ui.drop_files_only"),
+    dropRelease: t("ui.drop_release"),
     tabShare: t("ui.tab_share"),
     tabSettings: t("ui.tab_settings"),
     tabClipboard: t("ui.tab_clipboard"),
@@ -553,7 +559,7 @@ function apply(): void {
   elements.settingsLocked.textContent = label.settingsLocked;
   elements.settingsLocked.hidden = !running;
   elements.foldersLabel.textContent = label.folders;
-  if (dropHintTimer === null) elements.foldersHint.textContent = label.foldersHint;
+  elements.foldersHint.textContent = label.foldersHint;
   elements.addFolder.textContent = label.addFolder;
   elements.portLabel.textContent = label.port;
   elements.portState.textContent =
@@ -915,23 +921,56 @@ async function boot(): Promise<void> {
   apply();
   void checkPort();
 
-  for (const [event, on] of [["tauri://drag-enter", true], ["tauri://drag-over", true], ["tauri://drag-leave", false], ["tauri://drag-drop", false]] as const) {
-    await listen(event, () => {
-      const empty = document.getElementById("folders-empty");
-      if (empty) empty.classList.toggle("drag", on);
-    });
-  }
+  // The unit of sharing is a folder, but a drag carries files just as happily.
+  // Answer the whole window while the item still hovers — the same overlay the
+  // shared page uses — and confirm the drop with a short toast.
+  const showDropOverlay = (mode: "accept" | "reject" | null): void => {
+    if (mode === null) {
+      elements.dropOverlay.hidden = true;
+      return;
+    }
+    elements.dropOverlay.hidden = false;
+    elements.dropOverlay.classList.toggle("reject", mode === "reject");
+    elements.dropOverlayText.textContent =
+      mode === "reject" ? text().dropFilesOnly : text().dropRelease;
+  };
+  let toastTimer: number | null = null;
+  const showDropToast = (message: string, reject = false): void => {
+    elements.dropToast.textContent = message;
+    elements.dropToast.classList.toggle("reject", reject);
+    elements.dropToast.classList.add("show");
+    if (toastTimer !== null) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastTimer = null;
+      elements.dropToast.classList.remove("show");
+    }, reject ? 2600 : 1400);
+  };
 
-  await listen<[number, number]>("drop-result", (event) => {
-    const [added, known] = event.payload;
+  await listen<{ paths?: string[] }>("tauri://drag-enter", (event) => {
+    const paths = event.payload?.paths ?? [];
+    if (!paths.length) {
+      showDropOverlay(null);
+      return;
+    }
+    void invoke<[number, number]>("inspect_drop", { paths }).then(([folders]) => {
+      showDropOverlay(folders > 0 ? "accept" : "reject");
+    });
+  });
+  await listen("tauri://drag-leave", () => showDropOverlay(null));
+
+  await listen<[string[], number, number]>("drop-result", (event) => {
+    const [added, known, rejected] = event.payload;
     const label = text();
-    elements.foldersHint.textContent =
-      added > 0 ? label.dropAdded : known > 0 ? label.dropKnown : label.dropKnown;
-    if (dropHintTimer !== null) window.clearTimeout(dropHintTimer);
-    dropHintTimer = window.setTimeout(() => {
-      dropHintTimer = null;
-      apply();
-    }, 4000);
+    showDropOverlay(null);
+    if (rejected > 0) {
+      showDropToast(label.dropRejected.replace("{count}", String(rejected)), true);
+    } else if (added.length === 1) {
+      showDropToast(label.dropAdded.replace("{name}", folderName(added[0])));
+    } else if (added.length > 1) {
+      showDropToast(label.dropAddedMany.replace("{count}", String(added.length)));
+    } else if (known > 0) {
+      showDropToast(label.dropKnown);
+    }
   });
 
   await listen<Snapshot>("snapshot", (event) => {
