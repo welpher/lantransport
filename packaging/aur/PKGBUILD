@@ -1,5 +1,5 @@
 pkgname=lantransport-bin
-pkgver=0.5.1
+pkgver=0.5.2
 pkgrel=1
 pkgdesc="Share files across your local network"
 arch=('x86_64')
@@ -9,7 +9,7 @@ depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
 provides=('lantransport')
 conflicts=('lantransport')
 source=("$pkgname-$pkgver.AppImage::https://github.com/welpher/lantransport/releases/download/v$pkgver/LanTransport_${pkgver}_amd64.AppImage")
-sha256sums=('b0aaf55085b551a0537d836360d69992f987d22ac867d2a683463826369db978')
+sha256sums=('d6ed0329a481803fde6e8af97b7d7734ed74a050b97ae02f52a29e0b219d039e')
 
 package() {
   install -Dm755 "$srcdir/$pkgname-$pkgver.AppImage" "$pkgdir/usr/bin/lantransport"
