@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+early_access: false
+reviews:
+  profile: "chill"
+  high_level_summary: true
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "src/**"
+    - "src-tauri/**"
+    - "scripts/**"
+    - "locales/**"
+    - "packaging/**"
+    - ".github/**"
+    - "!node_modules/**"
+    - "!dist/**"
+    - "!target/**"
+    - "!**/*.lock"
+    - "!src-tauri/icons/**"
+    - "!**/*.min.*"
+    - "!**/*.png"
+    - "!**/*.svg"
+  path_instructions:
+    - path: "src-tauri/**"
+      instructions: "Rust/Tauri backend. Watch for panics on untrusted input, path traversal when serving or zipping files, and blocking or unbounded work on the async runtime."
+    - path: "src/**"
+      instructions: "Web UI. Check that every user-visible string exists in both locales (locales/en.json and locales/zh-CN.json), and that interactive controls keep a keyboard path and visible focus."
