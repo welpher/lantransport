@@ -488,13 +488,66 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
 .empty-icon { display: flex; color: var(--muted); margin-bottom: 2px; }
 .empty-title { color: var(--text); font-weight: 600; font-size: 13.5px; }
 .empty-hint { font-size: 12.5px; }
-.folders-empty.drag {
-  border-color: var(--accent);
+/* A drag over the window answers for the whole window, the same way the shared
+   page does: the unit of sharing is a folder, so files have to be turned down
+   while they still hover. */
+.drop-overlay {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  border: 3px dashed var(--accent);
+  border-radius: 16px;
   background: var(--accent-weak);
   color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
 }
-.folders-empty.drag .empty-icon,
-.folders-empty.drag .empty-title { color: var(--accent); }
+.drop-overlay.reject {
+  border-color: var(--danger);
+  background: rgba(217, 45, 32, 0.1);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+}
+.drop-overlay-body { display: inline-flex; align-items: center; gap: 10px; max-width: 420px; }
+.drop-overlay .drop-icon-reject,
+.drop-overlay.reject .drop-icon-accept { display: none; }
+.drop-overlay.reject .drop-icon-reject { display: block; }
+
+.drop-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 78px;
+  z-index: 70;
+  max-width: 440px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity .16s ease, transform .16s ease;
+  pointer-events: none;
+}
+.drop-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.drop-toast.reject {
+  border-color: var(--danger);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
 
 .running-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .running-title { min-width: 0; }
@@ -557,14 +610,14 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent);
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
 }
-#security { line-height: 1.45; }
+#security { line-height: 1.45; text-align: center; }
 .muted { color: var(--muted); white-space: nowrap; }
 .footer-right { display: flex; align-items: center; justify-content: center; gap: 14px; align-self: center; }
 .footlink { color: var(--muted); text-decoration: none; cursor: pointer; }

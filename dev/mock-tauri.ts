@@ -91,6 +91,12 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
     snapshot.clipboard = {};
     return structuredClone(snapshot) as T;
   }
+  if (command === "inspect_drop") {
+    // No filesystem here: a path with an extension plays the dropped file.
+    const paths = (args?.paths as string[]) ?? [];
+    const files = paths.filter((path) => /\.[a-z0-9]+$/i.test(path)).length;
+    return [paths.length - files, files] as T;
+  }
   if (command === "open_folder_command") {
     const path = String(args?.path ?? "");
     if (path.startsWith("/Volumes/Gone")) throw "folder_gone";

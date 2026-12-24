@@ -111,3 +111,16 @@ jobs:
       - run: pnpm build
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml
+      # The macOS bundle carries an Icon Composer `.icon`; only Xcode 26's
+      # actool turns it into Assets.car, and a malformed `.icon` fails the
+      # bundle silently today only when the tool is missing. Bundle the app here
+      # so a broken icon source is caught on the pull request, and keep the
+      # compiled Assets.car so the rendered icon can be inspected on a Mac.
+      - if: runner.os == 'macOS'
+        run: pnpm tauri build --bundles app
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v5
+        with:
+          name: macos-icon-assets
+          path: src-tauri/target/release/bundle/macos/*.app/Contents/Resources/Assets.car
+          if-no-files-found: warn

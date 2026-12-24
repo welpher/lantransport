@@ -49,8 +49,11 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::DragDrop(drag) = event {
                 if let tauri::DragDropEvent::Drop { paths, .. } = drag {
-                    let (added, known) = commands::add_shared_folders(window.app_handle(), paths);
-                    let _ = window.app_handle().emit("drop-result", (added, known));
+                    let (added, known, rejected) =
+                        commands::add_shared_folders(window.app_handle(), paths);
+                    let _ = window
+                        .app_handle()
+                        .emit("drop-result", (added, known, rejected));
                 }
                 return;
             }
@@ -81,6 +84,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
+            commands::inspect_drop,
             commands::start_sharing,
             commands::stop_sharing,
             commands::update_prefs,

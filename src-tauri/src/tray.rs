@@ -16,9 +16,11 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(not(target_os = "macos"))]
     let icon_bytes = include_bytes!("../icons/tray.png");
     let icon = tauri::image::Image::from_bytes(icon_bytes)?;
-    TrayIconBuilder::with_id("main")
-        .icon(icon)
-        .icon_as_template(cfg!(target_os = "macos"))
+    #[cfg(target_os = "macos")]
+    let builder = TrayIconBuilder::with_id("main").icon_templated(icon);
+    #[cfg(not(target_os = "macos"))]
+    let builder = TrayIconBuilder::with_id("main").icon(icon);
+    builder
         .tooltip("LanTransport")
         .menu(&menu)
         .show_menu_on_left_click(false)
