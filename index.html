@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>LanTransport — Share files across your local network</title>
+    <meta
+      name="description"
+      content="A small cross-platform desktop app that turns any folder into a LAN file page. No account, no cloud, no relay — files never leave your network."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="LanTransport — Share files across your local network" />
+    <meta
+      property="og:description"
+      content="A small cross-platform desktop app that turns any folder into a LAN file page. No account, no cloud, no relay — files never leave your network."
+    />
+    <meta property="og:image" content="https://welpher.github.io/lantransport/assets/app-running.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+    <link rel="apple-touch-icon" href="assets/icon-192.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="#top" aria-label="LanTransport">
+          <svg viewBox="0 0 1024 1024" aria-hidden="true">
+            <path
+              d="M192 448a56 56 0 0 1 56-56h184l68 76h276a56 56 0 0 1 56 56v260a56 56 0 0 1-56 56H248a56 56 0 0 1-56-56V448z"
+              fill="currentColor"
+            />
+            <g stroke="currentColor" stroke-width="44" stroke-linecap="round" fill="none">
+              <path d="M676 268a112 112 0 0 1 112 112" />
+              <path d="M676 180a200 200 0 0 1 200 200" />
+            </g>
+            <circle cx="676" cy="380" r="30" fill="currentColor" />
+          </svg>
+          <span>LanTransport</span>
+        </a>
+        <nav class="nav" aria-label="Sections">
+          <a href="#features" data-i18n="nav.features">Features</a>
+          <a href="#screenshots" data-i18n="nav.screenshots">Screenshots</a>
+          <a href="#download" data-i18n="nav.download">Download</a>
+          <a href="#faq" data-i18n="nav.faq">FAQ</a>
+          <a href="https://github.com/welpher/lantransport" target="_blank" rel="noopener">GitHub ↗</a>
+        </nav>
+        <button id="lang" class="lang-btn" type="button" aria-label="Switch to 中文">中文</button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <h1 data-i18n="hero.title">Share files across your local network.</h1>
+            <p class="lead" data-i18n="hero.lead">
+              Pick a folder, press Start sharing, and anyone on the same Wi-Fi opens the link in a
+              browser to browse and download. No account, no cloud, no relay — the files never
+              leave your network.
+            </p>
+            <div class="cta">
+              <a id="hero-download" class="btn-primary" href="#download" data-i18n="hero.download">Download</a>
+              <a
+                class="btn-ghost"
+                href="https://github.com/welpher/lantransport"
+                target="_blank"
+                rel="noopener"
+                data-i18n="hero.github"
+                >View on GitHub</a
+              >
+            </div>
+            <p class="hero-meta">MIT · macOS 12+ · Windows 10+ · Linux</p>
+          </div>
+          <div class="demo">
+            <video
+              id="demo"
+              muted
+              autoplay
+              loop
+              playsinline
+              preload="metadata"
+              poster="assets/demo-en-poster.png"
+              aria-label="LanTransport demo"
+            >
+              <source id="demo-src" src="assets/demo-en.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow" data-i18n="features.eyebrow">Why LanTransport</p>
+            <h2 data-i18n="features.title">A folder, a link, done.</h2>
+          </div>
+          <div class="features">
+            <article class="feature">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 12.5a10.5 10.5 0 0 1 15 0" />
+                <path d="M8 16a5.6 5.6 0 0 1 8 0" />
+                <circle cx="12" cy="19.2" r="0.9" fill="currentColor" stroke="none" />
+              </svg>
+              <h3 data-i18n="f1.t">Your network only</h3>
+              <p data-i18n="f1.p">
+                Files go straight from your computer to the visitor's browser. Nothing is uploaded
+                to a server, and there is no account to create.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="7" y="3" width="10" height="18" rx="2" />
+                <path d="M10.6 18h2.8" />
+              </svg>
+              <h3 data-i18n="f2.t">Nothing to install on their side</h3>
+              <p data-i18n="f2.p">
+                Any phone, tablet or computer on the same Wi-Fi opens the link in a browser — or
+                scans the QR code from your window.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+              </svg>
+              <h3 data-i18n="f3.t">Read-only by default</h3>
+              <p data-i18n="f3.p">
+                Visitors browse, preview and download. Uploads happen only when you hand out the
+                upload key, and you can rotate it any time.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 16V5" />
+                <path d="M7.5 9.5 12 5l4.5 4.5" />
+                <path d="M5 19h14" />
+              </svg>
+              <h3 data-i18n="f4.t">Uploads land in the right folder</h3>
+              <p data-i18n="f4.p">
+                Drop files or whole folders anywhere on the page — folder structure is kept, and
+                progress, speed and cancel are built in.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="6" y="4" width="12" height="16" rx="2" />
+                <path d="M9.5 4h5v3h-5z" />
+                <path d="M9.5 12h5" />
+                <path d="M9.5 15.5h3.5" />
+              </svg>
+              <h3 data-i18n="f5.t">Clipboard and activity</h3>
+              <p data-i18n="f5.p">
+                Pass a snippet of text between the window and the page, and see the last 50 uploads
+                in the Activity tab — with a desktop notification when files arrive.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="2" />
+                <path d="M4 14h4.5l1.5 2.5h4l1.5-2.5H20" />
+              </svg>
+              <h3 data-i18n="f6.t">Small app, stays out of the way</h3>
+              <p data-i18n="f6.p">
+                Lives in the tray with the window closed, can start sharing on launch, shares
+                several folders at once, and packs a whole folder into a streamed ZIP.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="screenshots" class="section">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow" data-i18n="shots.eyebrow">Screenshots</p>
+            <h2 data-i18n="shots.title">A look inside</h2>
+          </div>
+          <div class="shots">
+            <figure class="shot">
+              <img src="assets/app-running.png" alt="" loading="lazy" />
+              <figcaption data-i18n="shots.1">Sharing — links and QR code</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="assets/app-clipboard.png" alt="" loading="lazy" />
+              <figcaption data-i18n="shots.2">Clipboard — one text slot</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="assets/app-activity.png" alt="" loading="lazy" />
+              <figcaption data-i18n="shots.3">Activity — the last 50 uploads</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="assets/app-settings.png" alt="" loading="lazy" />
+              <figcaption data-i18n="shots.4">Settings — port, password, uploads</figcaption>
+            </figure>
+          </div>
+          <div class="shots-web">
+            <figure class="shot shot--wide">
+              <img src="assets/web-desktop.png" alt="" loading="lazy" />
+              <figcaption data-i18n="shots.5">Browser — browse, search, download</figcaption>
+            </figure>
+            <figure class="shot shot--tall">
+              <img src="assets/web-mobile.png" alt="" loading="lazy" />
+              <figcaption data-i18n="shots.6">Phone — no app needed</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="download" class="section">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow" data-i18n="download.eyebrow">Download</p>
+            <h2 data-i18n="download.title">Get LanTransport</h2>
+            <p class="section-note" id="release-line" data-i18n="download.note">
+              Free and open source (MIT).
+            </p>
+          </div>
+          <div class="platforms">
+            <article class="platform">
+              <h3>macOS 12+</h3>
+              <p class="sub" data-i18n="download.mac.sub">Universal — Apple Silicon &amp; Intel</p>
+              <a
+                id="dl-mac"
+                class="btn-primary"
+                href="https://github.com/welpher/lantransport/releases/latest"
+                data-i18n="download.mac.btn"
+                >Download .dmg</a
+              >
+              <p class="note" data-i18n="download.mac.note">
+                First launch: right-click the app → Open (not notarized yet).
+              </p>
+              <p class="pm-label" data-i18n="download.brew.label">Or with Homebrew</p>
+              <code>brew install --cask welpher/tap/lantransport</code>
+            </article>
+            <article class="platform">
+              <h3>Windows 10+</h3>
+              <p class="sub" data-i18n="download.win.sub">64-bit installer</p>
+              <a
+                id="dl-win"
+                class="btn-primary"
+                href="https://github.com/welpher/lantransport/releases/latest"
+                data-i18n="download.win.btn"
+                >Download .exe</a
+              >
+              <p class="alt">
+                <a id="dl-win-msi" href="https://github.com/welpher/lantransport/releases/latest" data-i18n="download.win.msi">.msi installer</a>
+                <a id="dl-win-zip" href="https://github.com/welpher/lantransport/releases/latest" data-i18n="download.win.zip">portable .zip</a>
+              </p>
+              <p class="note" data-i18n="download.win.note">
+                SmartScreen may warn on first run: More info → Run anyway.
+              </p>
+              <p class="pm-label" data-i18n="download.scoop.label">Or with Scoop</p>
+              <code>scoop install https://raw.githubusercontent.com/welpher/lantransport/main/packaging/scoop/lantransport.json</code>
+            </article>
+            <article class="platform">
+              <h3>Linux x86_64</h3>
+              <p class="sub" data-i18n="download.linux.sub">AppImage · deb · rpm</p>
+              <a
+                id="dl-linux"
+                class="btn-primary"
+                href="https://github.com/welpher/lantransport/releases/latest"
+                data-i18n="download.linux.btn"
+                >Download .AppImage</a
+              >
+              <p class="alt">
+                <a id="dl-deb" href="https://github.com/welpher/lantransport/releases/latest">.deb</a>
+                <a id="dl-rpm" href="https://github.com/welpher/lantransport/releases/latest">.rpm</a>
+              </p>
+              <p class="note" data-i18n="download.linux.note">
+                Make it executable first: chmod +x LanTransport_*.AppImage
+              </p>
+            </article>
+          </div>
+          <p class="all-releases">
+            <a href="https://github.com/welpher/lantransport/releases" target="_blank" rel="noopener" data-i18n="download.all"
+              >All releases on GitHub ↗</a
+            >
+          </p>
+        </div>
+      </section>
+
+      <section id="faq" class="section">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow" data-i18n="faq.eyebrow">FAQ</p>
+            <h2 data-i18n="faq.title">Questions</h2>
+          </div>
+          <div class="faq">
+            <details>
+              <summary data-i18n="faq.q1">Do I have to install something on the phone?</summary>
+              <p data-i18n="faq.a1">
+                No. The other side only needs a browser on the same network — scan the QR code or
+                type the link.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q2">Do the files go through the internet?</summary>
+              <p data-i18n="faq.a2">
+                No. The app runs a small HTTP server on your local network and serves files straight
+                from the folder you chose.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q3">Why does macOS or Windows warn on first launch?</summary>
+              <p data-i18n="faq.a3">
+                Builds are not code-signed yet (that costs money). On macOS, right-click the app →
+                Open. On Windows, click More info → Run anyway.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q4">Can visitors change or delete my files?</summary>
+              <p data-i18n="faq.a4">
+                No. Downloads are read-only. With the upload key, visitors can add files, but they
+                never overwrite or delete existing ones.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q5">Is there a password? Is it safe on public Wi-Fi?</summary>
+              <p data-i18n="faq.a5">
+                You can set a browsing password in Settings. The page is plain HTTP on a LAN
+                address, so use it on networks you trust — or rotate the keys afterwards.
+              </p>
+            </details>
+            <details>
+              <summary data-i18n="faq.q6">Which platforms and languages are supported?</summary>
+              <p data-i18n="faq.a6">macOS 12+, Windows 10+ and Linux. English and 中文 are built in.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>MIT © 2026 welpher</span>
+        <span class="footer-links">
+          <a href="https://github.com/welpher/lantransport" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/welpher/lantransport/releases" target="_blank" rel="noopener" data-i18n="footer.releases">Releases</a>
+          <a
+            href="https://github.com/welpher/lantransport/blob/main/SUPPORT.md"
+            target="_blank"
+            rel="noopener"
+            data-i18n="footer.sponsor"
+            >Sponsor</a
+          >
+        </span>
+      </div>
+    </footer>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>
