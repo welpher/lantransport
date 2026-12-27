@@ -1,9 +1,10 @@
 // LanTransport landing page: language switch, platform-aware download
-// buttons, and release data pulled from the GitHub Releases API.
+// buttons, and release data read from release.json (same-origin, written by
+// the Packaging workflow on each release).
 
 const REPO = "welpher/lantransport";
 const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
-const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
+const RELEASE_DATA = "release.json";
 
 const I18N = {
   en: {
@@ -223,21 +224,20 @@ function syncVideo() {
   }
 }
 
-function findAsset(test) {
+function findAsset(key) {
   const release = state.release;
-  if (!release || !Array.isArray(release.assets)) return null;
-  const asset = release.assets.find((item) => test(item.name));
-  return asset ? asset.browser_download_url : null;
+  if (!release || !release.assets) return null;
+  return release.assets[key] || null;
 }
 
 const assetUrl = {
-  mac: () => findAsset((name) => name.endsWith(".dmg")),
-  win: () => findAsset((name) => name.endsWith("-setup.exe")),
-  winMsi: () => findAsset((name) => name.endsWith(".msi")),
-  winZip: () => findAsset((name) => name.endsWith("-portable.zip")),
-  linux: () => findAsset((name) => name.endsWith(".AppImage")),
-  deb: () => findAsset((name) => name.endsWith(".deb")),
-  rpm: () => findAsset((name) => name.endsWith(".rpm")),
+  mac: () => findAsset("dmg"),
+  win: () => findAsset("exe"),
+  winMsi: () => findAsset("msi"),
+  winZip: () => findAsset("zip"),
+  linux: () => findAsset("appimage"),
+  deb: () => findAsset("deb"),
+  rpm: () => findAsset("rpm"),
 };
 
 function setHref(id, url) {
@@ -278,8 +278,8 @@ function renderRelease() {
   const note = el("release-line");
   if (!note) return;
   const release = state.release;
-  if (release && release.tag_name) {
-    const version = release.tag_name;
+  if (release && release.tag) {
+    const version = release.tag;
     const date = release.published_at
       ? new Date(release.published_at).toLocaleDateString(state.lang === "zh" ? "zh-CN" : "en-US", {
           year: "numeric",
@@ -321,16 +321,14 @@ function applyLang() {
 }
 
 async function loadRelease() {
-  // The GitHub API is unreachable from some networks; never let the release
-  // lookup hold the page back — the buttons already fall back to the
-  // releases page while it is in flight.
+  // release.json sits next to this page (written by the Packaging workflow
+  // into the gh-pages branch), so the fetch is same-origin — no CORS and no
+  // GitHub API rate limit. While it is in flight the buttons fall back to the
+  // releases page.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(RELEASE_API, {
-      headers: { Accept: "application/vnd.github+json" },
-      signal: controller.signal,
-    });
+    const response = await fetch(RELEASE_DATA, { cache: "no-cache", signal: controller.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     state.release = await response.json();
   } catch (_) {
