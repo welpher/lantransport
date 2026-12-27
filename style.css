@@ -69,7 +69,12 @@ a {
 /* ---------- header ---------- */
 
 .site-header {
-  padding: 18px 0 4px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 12px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
 }
 
 .site-header .wrap {
@@ -228,6 +233,7 @@ a {
 
 .section {
   padding: 52px 0 12px;
+  scroll-margin-top: 68px;
 }
 
 .section-head {
