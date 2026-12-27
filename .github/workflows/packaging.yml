@@ -60,6 +60,28 @@ jobs:
           else
             echo "::warning::no App token; skipping the push (main requires one to bypass the ruleset)"
           fi
+      # The landing page (gh-pages branch) reads its version and asset links
+      # from a same-origin release.json instead of calling api.github.com from
+      # the visitor's browser, which is blocked behind some proxies and rate
+      # limited per IP. Rewrite it from each published release.
+      - name: Update the landing page's release data
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          token="${APP_TOKEN:-$GH_TOKEN}"
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${token}@github.com/${GITHUB_REPOSITORY}.git" /tmp/site
+          node scripts/update-site.mjs "$TAG" /tmp/site/release.json
+          cd /tmp/site
+          git config user.name "lantransport-tap-bot[bot]"
+          git config user.email "5931256+lantransport-tap-bot[bot]@users.noreply.github.com"
+          git add release.json
+          if git diff --cached --quiet; then
+            echo "site release data already up to date"
+            exit 0
+          fi
+          git commit -m "site: release data for $TAG"
+          git push
       - name: Update the Homebrew tap
         if: steps.app.outputs.token != ''
         env:
