@@ -25,7 +25,7 @@ jobs:
       - name: Mint a GitHub App token
         id: app
         if: vars.TAP_CLIENT_ID != ''
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           client-id: ${{ vars.TAP_CLIENT_ID }}
           private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
