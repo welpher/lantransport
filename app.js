@@ -23,6 +23,8 @@ const I18N = {
     "hero.download_win": "Download for Windows",
     "hero.download_linux": "Download for Linux",
     "hero.github": "View on GitHub",
+    "hero.demoCaption": "Click to enlarge the demo",
+    "hero.demoTitle": "LanTransport demo",
     "features.eyebrow": "Why LanTransport",
     "features.title": "A folder, a link, done.",
     "f1.t": "Your network only",
@@ -107,6 +109,8 @@ const I18N = {
     "hero.download_win": "下载 Windows 版",
     "hero.download_linux": "下载 Linux 版",
     "hero.github": "在 GitHub 上查看",
+    "hero.demoCaption": "点击放大看演示",
+    "hero.demoTitle": "LanTransport 演示",
     "features.eyebrow": "为什么是 LanTransport",
     "features.title": "一个文件夹，一条链接，就这么简单。",
     "f1.t": "只在自己的网络里",
@@ -358,27 +362,46 @@ if (langButton) {
 applyLang();
 loadRelease();
 
-// Screenshot lightbox: click a thumbnail to see the full-size image.
+// Lightbox: click a screenshot or the hero video to see it full size.
 const lightbox = el("lightbox");
 const lightboxImg = el("lightbox-img");
+const lightboxVideo = el("lightbox-video");
 const lightboxCaption = el("lightbox-caption");
 const lightboxClose = el("lightbox-close");
+const demoButton = document.querySelector(".demo-open");
 let lightboxReturnFocus = null;
 
-function openLightbox(link) {
+function stopLightboxVideo() {
+  if (!lightboxVideo) return;
+  lightboxVideo.pause();
+  lightboxVideo.removeAttribute("src");
+  lightboxVideo.load();
+  lightboxVideo.hidden = true;
+}
+
+function openLightbox({ src, alt, caption, video }) {
   if (!lightbox) return;
-  const caption = link.parentElement
-    ? link.parentElement.querySelector("figcaption")
-    : null;
-  lightboxReturnFocus = link;
-  lightboxImg.src = link.getAttribute("href");
-  lightboxImg.alt = caption ? caption.textContent : "";
-  if (caption && lightboxCaption) {
-    lightboxCaption.textContent = caption.textContent;
-    lightboxCaption.hidden = false;
-  } else if (lightboxCaption) {
-    lightboxCaption.hidden = true;
+  lightboxReturnFocus = document.activeElement;
+  if (video) {
+    if (lightboxImg) {
+      lightboxImg.hidden = true;
+      lightboxImg.removeAttribute("src");
+    }
+    lightboxVideo.hidden = false;
+    lightboxVideo.src = src;
+    lightboxVideo.currentTime = 0;
+    lightboxVideo.play().catch(() => {});
+  } else {
+    stopLightboxVideo();
+    lightboxImg.hidden = false;
+    lightboxImg.src = src;
+    lightboxImg.alt = alt || "";
   }
+  if (lightboxCaption) {
+    lightboxCaption.textContent = caption || "";
+    lightboxCaption.hidden = !caption;
+  }
+  lightbox.setAttribute("aria-label", caption || "Screenshot");
   lightbox.hidden = false;
   document.body.classList.add("lightbox-open");
   if (lightboxClose) lightboxClose.focus();
@@ -388,6 +411,7 @@ function closeLightbox() {
   if (!lightbox || lightbox.hidden) return;
   lightbox.hidden = true;
   document.body.classList.remove("lightbox-open");
+  stopLightboxVideo();
   lightboxImg.removeAttribute("src");
   if (lightboxReturnFocus && typeof lightboxReturnFocus.focus === "function") {
     lightboxReturnFocus.focus();
@@ -400,9 +424,28 @@ document.querySelectorAll(".shot-open").forEach((link) => {
     // Modified clicks should still open the image in a new tab like any link.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
-    openLightbox(link);
+    const caption = link.parentElement
+      ? link.parentElement.querySelector("figcaption")
+      : null;
+    openLightbox({
+      src: link.getAttribute("href"),
+      alt: caption ? caption.textContent : "",
+      caption: caption ? caption.textContent : "",
+      video: false,
+    });
   });
 });
+
+if (demoButton) {
+  demoButton.addEventListener("click", () => {
+    const dict = I18N[state.lang] || I18N.en;
+    openLightbox({
+      src: state.lang === "zh" ? "assets/demo-zh.mp4" : "assets/demo-en.mp4",
+      caption: dict["hero.demoTitle"],
+      video: true,
+    });
+  });
+}
 
 if (lightbox) {
   lightbox.addEventListener("click", (event) => {

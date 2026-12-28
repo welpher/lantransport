@@ -72,19 +72,34 @@
             </div>
             <p class="hero-meta">MIT · macOS 12+ · Windows 10+ · Linux</p>
           </div>
-          <div class="demo">
-            <video
-              id="demo"
-              muted
-              autoplay
-              loop
-              playsinline
-              preload="metadata"
-              poster="assets/demo-en-poster.png"
-              aria-label="LanTransport demo"
-            >
-              <source id="demo-src" src="assets/demo-en.mp4" type="video/mp4" />
-            </video>
+          <div class="demo-col">
+            <div class="demo">
+              <button class="demo-open" type="button" aria-labelledby="demo-caption">
+                <video
+                  id="demo"
+                  muted
+                  autoplay
+                  loop
+                  playsinline
+                  preload="metadata"
+                  poster="assets/demo-en-poster.png"
+                  aria-hidden="true"
+                >
+                  <source id="demo-src" src="assets/demo-en.mp4" type="video/mp4" />
+                </video>
+                <span class="demo-expand" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 4H4v5" />
+                    <path d="M15 4h5v5" />
+                    <path d="M9 20H4v-5" />
+                    <path d="M15 20h5v-5" />
+                  </svg>
+                </span>
+              </button>
+            </div>
+            <p id="demo-caption" class="demo-caption" data-i18n="hero.demoCaption">
+              Click to enlarge the demo
+            </p>
           </div>
         </div>
       </section>
@@ -356,6 +371,7 @@
       </button>
       <figure class="lightbox-figure">
         <img id="lightbox-img" alt="" />
+        <video id="lightbox-video" class="lightbox-video" controls loop playsinline hidden></video>
         <figcaption id="lightbox-caption" hidden></figcaption>
       </figure>
     </div>

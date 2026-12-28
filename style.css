@@ -227,10 +227,61 @@ a {
   box-shadow: var(--shadow-lg);
 }
 
-.demo video {
+.demo-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--card);
+  cursor: zoom-in;
+}
+
+.demo-open video {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.demo-expand {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(16, 24, 40, 0.55);
+  color: #fff;
+  opacity: 0.85;
+  transition: opacity 0.15s ease;
+}
+
+.demo-expand svg {
+  width: 16px;
+  height: 16px;
+}
+
+.demo-open:hover .demo-expand,
+.demo-open:focus-visible .demo-expand {
+  opacity: 1;
+}
+
+.demo-col {
+  min-width: 0;
+}
+
+.demo-caption {
+  margin: 8px 2px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.demo-open:hover,
+.demo-open:focus-visible {
+  outline-offset: 2px;
 }
 
 /* ---------- sections ---------- */
@@ -403,6 +454,22 @@ body.lightbox-open {
   max-height: calc(100vh - 110px);
   border-radius: 10px;
   background: var(--card);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+.lightbox-video[hidden],
+.lightbox img[hidden] {
+  display: none;
+}
+
+.lightbox-video {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(1200px, 100%);
+  max-height: calc(100vh - 110px);
+  border-radius: 10px;
+  background: #000;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
 }
 
