@@ -357,3 +357,61 @@ if (langButton) {
 
 applyLang();
 loadRelease();
+
+// Screenshot lightbox: click a thumbnail to see the full-size image.
+const lightbox = el("lightbox");
+const lightboxImg = el("lightbox-img");
+const lightboxCaption = el("lightbox-caption");
+const lightboxClose = el("lightbox-close");
+let lightboxReturnFocus = null;
+
+function openLightbox(link) {
+  if (!lightbox) return;
+  const caption = link.parentElement
+    ? link.parentElement.querySelector("figcaption")
+    : null;
+  lightboxReturnFocus = link;
+  lightboxImg.src = link.getAttribute("href");
+  lightboxImg.alt = caption ? caption.textContent : "";
+  if (caption && lightboxCaption) {
+    lightboxCaption.textContent = caption.textContent;
+    lightboxCaption.hidden = false;
+  } else if (lightboxCaption) {
+    lightboxCaption.hidden = true;
+  }
+  lightbox.hidden = false;
+  document.body.classList.add("lightbox-open");
+  if (lightboxClose) lightboxClose.focus();
+}
+
+function closeLightbox() {
+  if (!lightbox || lightbox.hidden) return;
+  lightbox.hidden = true;
+  document.body.classList.remove("lightbox-open");
+  lightboxImg.removeAttribute("src");
+  if (lightboxReturnFocus && typeof lightboxReturnFocus.focus === "function") {
+    lightboxReturnFocus.focus();
+  }
+  lightboxReturnFocus = null;
+}
+
+document.querySelectorAll(".shot-open").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    // Modified clicks should still open the image in a new tab like any link.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    openLightbox(link);
+  });
+});
+
+if (lightbox) {
+  lightbox.addEventListener("click", (event) => {
+    if (event.target === lightbox) closeLightbox();
+  });
+}
+if (lightboxClose) {
+  lightboxClose.addEventListener("click", closeLightbox);
+}
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeLightbox();
+});

@@ -178,30 +178,30 @@
           </div>
           <div class="shots">
             <figure class="shot">
-              <img src="assets/app-running.png" alt="" loading="lazy" />
-              <figcaption data-i18n="shots.1">Sharing — links and QR code</figcaption>
+              <a class="shot-open" href="assets/app-running.png" aria-labelledby="shot-1"><img src="assets/app-running.png" alt="" loading="lazy" /></a>
+              <figcaption id="shot-1" data-i18n="shots.1">Sharing — links and QR code</figcaption>
             </figure>
             <figure class="shot">
-              <img src="assets/app-clipboard.png" alt="" loading="lazy" />
-              <figcaption data-i18n="shots.2">Clipboard — one text slot</figcaption>
+              <a class="shot-open" href="assets/app-clipboard.png" aria-labelledby="shot-2"><img src="assets/app-clipboard.png" alt="" loading="lazy" /></a>
+              <figcaption id="shot-2" data-i18n="shots.2">Clipboard — one text slot</figcaption>
             </figure>
             <figure class="shot">
-              <img src="assets/app-activity.png" alt="" loading="lazy" />
-              <figcaption data-i18n="shots.3">Activity — the last 50 uploads</figcaption>
+              <a class="shot-open" href="assets/app-activity.png" aria-labelledby="shot-3"><img src="assets/app-activity.png" alt="" loading="lazy" /></a>
+              <figcaption id="shot-3" data-i18n="shots.3">Activity — the last 50 uploads</figcaption>
             </figure>
             <figure class="shot">
-              <img src="assets/app-settings.png" alt="" loading="lazy" />
-              <figcaption data-i18n="shots.4">Settings — port, password, uploads</figcaption>
+              <a class="shot-open" href="assets/app-settings.png" aria-labelledby="shot-4"><img src="assets/app-settings.png" alt="" loading="lazy" /></a>
+              <figcaption id="shot-4" data-i18n="shots.4">Settings — port, password, uploads</figcaption>
             </figure>
           </div>
           <div class="shots-web">
             <figure class="shot shot--wide">
-              <img src="assets/web-desktop.png" alt="" loading="lazy" />
-              <figcaption data-i18n="shots.5">Browser — browse, search, download</figcaption>
+              <a class="shot-open" href="assets/web-desktop.png" aria-labelledby="shot-5"><img src="assets/web-desktop.png" alt="" loading="lazy" /></a>
+              <figcaption id="shot-5" data-i18n="shots.5">Browser — browse, search, download</figcaption>
             </figure>
             <figure class="shot shot--tall">
-              <img src="assets/web-mobile.png" alt="" loading="lazy" />
-              <figcaption data-i18n="shots.6">Phone — no app needed</figcaption>
+              <a class="shot-open" href="assets/web-mobile.png" aria-labelledby="shot-6"><img src="assets/web-mobile.png" alt="" loading="lazy" /></a>
+              <figcaption id="shot-6" data-i18n="shots.6">Phone — no app needed</figcaption>
             </figure>
           </div>
         </div>
@@ -347,6 +347,18 @@
         </span>
       </div>
     </footer>
+
+    <!-- Full-size view for a screenshot; same caption, click the backdrop,
+         the × or press Esc to close. -->
+    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot" hidden>
+      <button id="lightbox-close" class="lightbox-close" type="button" aria-label="Close">
+        <span aria-hidden="true">×</span>
+      </button>
+      <figure class="lightbox-figure">
+        <img id="lightbox-img" alt="" />
+        <figcaption id="lightbox-caption" hidden></figcaption>
+      </figure>
+    </div>
 
     <script src="app.js" defer></script>
   </body>
