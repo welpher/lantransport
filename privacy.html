@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy policy — LanTransport</title>
+    <meta
+      name="description"
+      content="What LanTransport sends on your local network, what it stores on your computer, and the controls you have."
+    />
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+    <link rel="apple-touch-icon" href="assets/icon-192.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-page="privacy">
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="index.html" aria-label="LanTransport">
+          <svg viewBox="0 0 1024 1024" aria-hidden="true">
+            <path
+              d="M192 448a56 56 0 0 1 56-56h184l68 76h276a56 56 0 0 1 56 56v260a56 56 0 0 1-56 56H248a56 56 0 0 1-56-56V448z"
+              fill="currentColor"
+            />
+            <g stroke="currentColor" stroke-width="44" stroke-linecap="round" fill="none">
+              <path d="M676 268a112 112 0 0 1 112 112" />
+              <path d="M676 180a200 200 0 0 1 200 200" />
+            </g>
+            <circle cx="676" cy="380" r="30" fill="currentColor" />
+          </svg>
+          <span>LanTransport</span>
+        </a>
+        <nav class="nav nav--back" aria-label="Sections">
+          <a href="index.html" data-i18n="nav.home">← Home</a>
+        </nav>
+        <button id="lang" class="lang-btn" type="button" aria-label="Switch to 中文">中文</button>
+      </div>
+    </header>
+
+    <main id="top">
+      <article class="wrap prose">
+        <h1 data-i18n="privacy.title">Privacy policy</h1>
+        <p class="prose-meta" data-i18n="privacy.updated">Last updated: 31 December 2026</p>
+
+        <p data-i18n="privacy.intro">
+          LanTransport is a desktop app that shares folders and a single text slot over your local
+          network. It has no account, no cloud service and no analytics. This page explains what
+          travels over your network and what stays on your computer.
+        </p>
+
+        <h2 data-i18n="privacy.s1">What is sent over your network</h2>
+        <p data-i18n="privacy.s1p1">
+          While sharing is running, the app runs a small HTTP server on your local network (port
+          8787 by default). People on the same network who open the link can list and download
+          files from the folders you chose. Their requests go directly to your computer.
+        </p>
+        <p data-i18n="privacy.s1p2">
+          If uploads are on, someone with the upload key can add files to the folder they are
+          viewing. Uploaded files are written to that folder on your disk.
+        </p>
+        <p data-i18n="privacy.s1p3">
+          If the clipboard slot is on, the share page on the same network can read and replace one
+          text slot (up to 8 KB). The text is kept in memory only, expires after one hour, and
+          copying empties it.
+        </p>
+        <p data-i18n="privacy.s1p4">
+          Nothing is sent to the developer or to any third party: no account, no telemetry, no
+          relay, no cloud.
+        </p>
+
+        <h2 data-i18n="privacy.s2">What is stored on your computer</h2>
+        <p data-i18n="privacy.s2p1">The app keeps two small files in its config folder:</p>
+        <ul>
+          <li data-i18n="privacy.s2li1">
+            settings.json — the folders you chose to share, port, share page name, optional
+            browsing password (stored in plain text), upload key, upload/clipboard switches,
+            language and theme.
+          </li>
+          <li data-i18n="privacy.s2li2">
+            recent.json — the Activity tab's last 50 transfers: file or folder name, size, sender
+            address, destination folder, time, and whether it was an upload or a download.
+          </li>
+        </ul>
+        <p data-i18n="privacy.s2p2">
+          The config folder is ~/Library/Application Support/app.lantransport.desktop on macOS,
+          %APPDATA%\app.lantransport.desktop on Windows, and ~/.config/app.lantransport.desktop on
+          Linux.
+        </p>
+        <p data-i18n="privacy.s2p3">
+          The app does not copy or index shared files; they stay where they are.
+        </p>
+
+        <h2 data-i18n="privacy.s3">Access controls and security</h2>
+        <ul>
+          <li data-i18n="privacy.s3li1">
+            Read-only by default — visitors can browse and download, never change or delete your
+            files.
+          </li>
+          <li data-i18n="privacy.s3li2">
+            Uploads are off by default and gated by a 10-character upload key that you can rotate
+            at any time.
+          </li>
+          <li data-i18n="privacy.s3li3">
+            An optional browsing password (HTTP Basic, user name share) protects the page; repeated
+            failures are throttled (10 failures in 10 minutes blocks the address for 5 minutes).
+          </li>
+          <li data-i18n="privacy.s3li4">
+            The share page is plain HTTP on a local address — there is no TLS. On networks you do
+            not trust, use a password, rotate the upload key afterwards, or avoid sharing on
+            public Wi-Fi.
+          </li>
+        </ul>
+
+        <h2 data-i18n="privacy.s4">Retention and deletion</h2>
+        <ul>
+          <li data-i18n="privacy.s4li1">
+            Settings and activity stay on your computer until you change or delete them.
+          </li>
+          <li data-i18n="privacy.s4li2">
+            Uninstalling the app and removing the config folder deletes everything the app stored.
+          </li>
+          <li data-i18n="privacy.s4li3">
+            The clipboard slot is memory only: it disappears when copied, after one hour, or when
+            the app quits.
+          </li>
+          <li data-i18n="privacy.s4li4">
+            Deleting a shared file deletes the file itself; the app keeps no copy.
+          </li>
+        </ul>
+
+        <h2 data-i18n="privacy.s5">Your controls</h2>
+        <ul>
+          <li data-i18n="privacy.s5li1">
+            Settings → Uploads: turn uploads on or off, rotate the upload key, set the size limit.
+          </li>
+          <li data-i18n="privacy.s5li2">Settings → Clipboard: turn the clipboard slot on or off.</li>
+          <li data-i18n="privacy.s5li3">
+            Settings → Connection: port, browsing password, share page name.
+          </li>
+          <li data-i18n="privacy.s5li4">
+            Stop sharing or quit the app to stop the server immediately.
+          </li>
+          <li data-i18n="privacy.s5li5">The Activity tab lists the last 50 transfers.</li>
+        </ul>
+
+        <h2 data-i18n="privacy.s6">Changes and contact</h2>
+        <p data-i18n="privacy.s6p1">
+          Changes to this policy will be published on this page with a new date.
+        </p>
+        <p>
+          <span data-i18n="privacy.s6p2">Questions and security reports:</span>
+          <a href="https://github.com/welpher/lantransport/issues">GitHub Issues</a> ·
+          <a href="https://github.com/welpher/lantransport/blob/main/SECURITY.md">SECURITY.md</a>
+        </p>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>MIT © 2026 welpher</span>
+        <span class="footer-links">
+          <a href="https://github.com/welpher/lantransport" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/welpher/lantransport/releases" target="_blank" rel="noopener" data-i18n="footer.releases">Releases</a>
+          <a
+            href="https://github.com/welpher/lantransport/blob/main/SUPPORT.md"
+            target="_blank"
+            rel="noopener"
+            data-i18n="footer.sponsor"
+            >Sponsor</a
+          >
+          <a href="privacy.html" aria-current="page" data-i18n="footer.privacy">Privacy</a>
+        </span>
+      </div>
+    </footer>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>

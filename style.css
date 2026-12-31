@@ -639,6 +639,48 @@ body.lightbox-open {
   line-height: 1.6;
 }
 
+/* ---------- privacy / prose ---------- */
+
+.prose {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 44px 0 12px;
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.prose h1 {
+  margin: 0 0 6px;
+  font-size: clamp(28px, 3.4vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.prose-meta {
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.prose h2 {
+  margin: 30px 0 8px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.prose p {
+  margin: 0 0 12px;
+}
+
+.prose ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.prose li {
+  margin-bottom: 6px;
+}
+
 /* ---------- footer ---------- */
 
 .site-footer {
@@ -699,6 +741,10 @@ body.lightbox-open {
 @media (max-width: 720px) {
   .nav {
     display: none;
+  }
+
+  .nav--back {
+    display: flex;
   }
 
   .lang-btn {

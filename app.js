@@ -92,6 +92,63 @@ const I18N = {
     "faq.a6": "macOS 12+, Windows 10+ and Linux. English and 中文 are built in.",
     "footer.releases": "Releases",
     "footer.sponsor": "Sponsor",
+    "footer.privacy": "Privacy",
+    "nav.home": "← Home",
+    "privacy.meta.title": "Privacy policy — LanTransport",
+    "privacy.meta.description":
+      "What LanTransport sends on your local network, what it stores on your computer, and the controls you have.",
+    "privacy.title": "Privacy policy",
+    "privacy.updated": "Last updated: 31 December 2026",
+    "privacy.intro":
+      "LanTransport is a desktop app that shares folders and a single text slot over your local network. It has no account, no cloud service and no analytics. This page explains what travels over your network and what stays on your computer.",
+    "privacy.s1": "What is sent over your network",
+    "privacy.s1p1":
+      "While sharing is running, the app runs a small HTTP server on your local network (port 8787 by default). People on the same network who open the link can list and download files from the folders you chose. Their requests go directly to your computer.",
+    "privacy.s1p2":
+      "If uploads are on, someone with the upload key can add files to the folder they are viewing. Uploaded files are written to that folder on your disk.",
+    "privacy.s1p3":
+      "If the clipboard slot is on, the share page on the same network can read and replace one text slot (up to 8 KB). The text is kept in memory only, expires after one hour, and copying empties it.",
+    "privacy.s1p4":
+      "Nothing is sent to the developer or to any third party: no account, no telemetry, no relay, no cloud.",
+    "privacy.s2": "What is stored on your computer",
+    "privacy.s2p1": "The app keeps two small files in its config folder:",
+    "privacy.s2li1":
+      "settings.json — the folders you chose to share, port, share page name, optional browsing password (stored in plain text), upload key, upload/clipboard switches, language and theme.",
+    "privacy.s2li2":
+      "recent.json — the Activity tab's last 50 transfers: file or folder name, size, sender address, destination folder, time, and whether it was an upload or a download.",
+    "privacy.s2p2":
+      "The config folder is ~/Library/Application Support/app.lantransport.desktop on macOS, %APPDATA%\\app.lantransport.desktop on Windows, and ~/.config/app.lantransport.desktop on Linux.",
+    "privacy.s2p3":
+      "The app does not copy or index shared files; they stay where they are.",
+    "privacy.s3": "Access controls and security",
+    "privacy.s3li1":
+      "Read-only by default — visitors can browse and download, never change or delete your files.",
+    "privacy.s3li2":
+      "Uploads are off by default and gated by a 10-character upload key that you can rotate at any time.",
+    "privacy.s3li3":
+      "An optional browsing password (HTTP Basic, user name share) protects the page; repeated failures are throttled (10 failures in 10 minutes blocks the address for 5 minutes).",
+    "privacy.s3li4":
+      "The share page is plain HTTP on a local address — there is no TLS. On networks you do not trust, use a password, rotate the upload key afterwards, or avoid sharing on public Wi-Fi.",
+    "privacy.s4": "Retention and deletion",
+    "privacy.s4li1":
+      "Settings and activity stay on your computer until you change or delete them.",
+    "privacy.s4li2":
+      "Uninstalling the app and removing the config folder deletes everything the app stored.",
+    "privacy.s4li3":
+      "The clipboard slot is memory only: it disappears when copied, after one hour, or when the app quits.",
+    "privacy.s4li4":
+      "Deleting a shared file deletes the file itself; the app keeps no copy.",
+    "privacy.s5": "Your controls",
+    "privacy.s5li1":
+      "Settings → Uploads: turn uploads on or off, rotate the upload key, set the size limit.",
+    "privacy.s5li2": "Settings → Clipboard: turn the clipboard slot on or off.",
+    "privacy.s5li3": "Settings → Connection: port, browsing password, share page name.",
+    "privacy.s5li4": "Stop sharing or quit the app to stop the server immediately.",
+    "privacy.s5li5": "The Activity tab lists the last 50 transfers.",
+    "privacy.s6": "Changes and contact",
+    "privacy.s6p1":
+      "Changes to this policy will be published on this page with a new date.",
+    "privacy.s6p2": "Questions and security reports:",
   },
   zh: {
     "meta.title": "LanTransport — 在局域网里直接分享文件",
@@ -169,6 +226,56 @@ const I18N = {
     "faq.a6": "macOS 12+、Windows 10+ 和 Linux。内置英文和中文。",
     "footer.releases": "版本发布",
     "footer.sponsor": "赞助",
+    "footer.privacy": "隐私",
+    "nav.home": "← 返回首页",
+    "privacy.meta.title": "隐私政策 — LanTransport",
+    "privacy.meta.description":
+      "LanTransport 在你的局域网里传输什么、在你的电脑上存了什么，以及你能控制什么。",
+    "privacy.title": "隐私政策",
+    "privacy.updated": "最后更新：2026 年 12 月 31 日",
+    "privacy.intro":
+      "LanTransport 是一个桌面应用，在本地网络里共享文件夹和一个文本位。它没有账号、没有云服务，也没有统计。这一页说明哪些数据会在网络里传输、哪些只留在你的电脑上。",
+    "privacy.s1": "网络上传输什么",
+    "privacy.s1p1":
+      "共享运行时，应用在你的本地网络里起一个小 HTTP 服务（默认端口 8787）。同一网络里打开链接的人可以浏览和下载你选中的文件夹。请求直接从对方到你的电脑。",
+    "privacy.s1p2":
+      "如果开启了上传，拿到上传 key 的人可以往他们正在浏览的文件夹里新增文件；上传的文件会写到磁盘上的那个文件夹里。",
+    "privacy.s1p3":
+      "如果开启了剪贴板，同一网络里的共享页可以读写一个文本位（最多 8 KB）。文本只存在内存里，一小时过期，复制后立即清空。",
+    "privacy.s1p4":
+      "没有任何数据发给开发者或第三方：没有账号、没有统计、没有中继、没有云。",
+    "privacy.s2": "电脑上存了什么",
+    "privacy.s2p1": "应用在配置目录里保留两个小文件：",
+    "privacy.s2li1":
+      "settings.json —— 你选择共享的文件夹、端口、分享页名字、可选的浏览密码（明文存储）、上传 key、上传/剪贴板开关、语言和主题。",
+    "privacy.s2li2":
+      "recent.json —— 活动页的最近 50 条传输记录：文件或文件夹名、大小、发送方地址、目标文件夹、时间，以及是上传还是下载。",
+    "privacy.s2p2":
+      "配置目录在 macOS 是 ~/Library/Application Support/app.lantransport.desktop，Windows 是 %APPDATA%\\app.lantransport.desktop，Linux 是 ~/.config/app.lantransport.desktop。",
+    "privacy.s2p3": "应用不会复制或索引共享的文件，它们留在原来的位置。",
+    "privacy.s3": "访问控制与安全",
+    "privacy.s3li1": "默认只读——访客只能浏览和下载，不能改动或删除你的文件。",
+    "privacy.s3li2":
+      "上传默认关闭，需要 10 位的上传 key 才能上传，key 随时可以重置。",
+    "privacy.s3li3":
+      "可选的浏览密码（HTTP Basic，用户名 share）保护页面；连续失败会被限流（10 分钟内失败 10 次，封 5 分钟）。",
+    "privacy.s3li4":
+      "共享页是局域网地址上的明文 HTTP，没有 TLS。在不可信的网络里请加密码、事后重置上传 key，或者干脆不要在公共 Wi-Fi 上共享。",
+    "privacy.s4": "保留与删除",
+    "privacy.s4li1": "设置和活动记录只留在你的电脑上，直到你修改或删除它们。",
+    "privacy.s4li2": "卸载应用并删除配置目录，就删掉了应用保存的全部内容。",
+    "privacy.s4li3":
+      "剪贴板文本只在内存里：复制后、一小时后或退出应用时就消失。",
+    "privacy.s4li4": "删除共享文件就是删除文件本身，应用不保留副本。",
+    "privacy.s5": "你的控制",
+    "privacy.s5li1": "设置 → 上传：开关上传、重置上传 key、设置单文件大小上限。",
+    "privacy.s5li2": "设置 → 剪贴板：开关剪贴板文本位。",
+    "privacy.s5li3": "设置 → 连接：端口、浏览密码、分享页名字。",
+    "privacy.s5li4": "点「停止共享」或退出应用，服务立刻停止。",
+    "privacy.s5li5": "活动页列出最近 50 条传输记录。",
+    "privacy.s6": "变更与联系",
+    "privacy.s6p1": "本政策的修改会发在这个页面上，并更新日期。",
+    "privacy.s6p2": "问题和安全报告：",
   },
 };
 
@@ -301,10 +408,13 @@ function renderRelease() {
 
 function applyLang() {
   const dict = I18N[state.lang] || I18N.en;
+  const page = document.body.dataset.page || "home";
+  const titleKey = page === "privacy" ? "privacy.meta.title" : "meta.title";
+  const descKey = page === "privacy" ? "privacy.meta.description" : "meta.description";
   document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
-  document.title = dict["meta.title"];
+  document.title = dict[titleKey] || dict["meta.title"];
   const desc = document.querySelector('meta[name="description"]');
-  if (desc) desc.setAttribute("content", dict["meta.description"]);
+  if (desc) desc.setAttribute("content", dict[descKey] || dict["meta.description"]);
 
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     const key = node.getAttribute("data-i18n");
@@ -325,6 +435,7 @@ function applyLang() {
 }
 
 async function loadRelease() {
+  if (!el("release-line")) return;
   // release.json sits next to this page (written by the Packaging workflow
   // into the gh-pages branch), so the fetch is same-origin — no CORS and no
   // GitHub API rate limit. While it is in flight the buttons fall back to the
