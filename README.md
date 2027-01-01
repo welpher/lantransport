@@ -96,11 +96,14 @@ No account, no cloud, no relay: the files never leave your network.
 brew install --cask welpher/tap/lantransport
 ```
 
-### winget (Windows) — submitted, awaiting review
+### winget (Windows)
 
-The manifest lives in [`packaging/winget`](packaging/winget) and the first pull
-request is in the review queue. Until it lands, install the `.exe` from the
-release below.
+```powershell
+winget install welpher.LanTransport
+```
+
+The manifest lives in [`packaging/winget`](packaging/winget) and is updated from
+each release.
 
 ### Scoop (Windows)
 

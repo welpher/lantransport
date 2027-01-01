@@ -90,10 +90,13 @@
 brew install --cask welpher/tap/lantransport
 ```
 
-### winget（Windows）—— 已提交，等待审核
+### winget（Windows）
 
-清单在 [`packaging/winget`](packaging/winget)，第一个 PR 还在审核队列里。
-合并之前，请从下面的 release 页面安装 `.exe`。
+```powershell
+winget install welpher.LanTransport
+```
+
+清单在 [`packaging/winget`](packaging/winget)，随每次发布自动更新。
 
 ### Scoop（Windows）
 
